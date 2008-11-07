@@ -60,6 +60,13 @@ public final class DataSetAttrs implements Iterable<Integer> {
 
   }
 
+  DataSetAttrs(final File file, boolean foo, final Collection<DataElement> attrs) throws IOException {
+    // TODO: something sensible
+    tagSet = new TreeSet<Integer>();
+    maxTag = 0;
+    o = read(file, maxTag);
+  }
+  
   DataSetAttrs(final File file, final Collection<Integer> tags) throws IOException {
     if (tags.isEmpty())
       throw new IllegalArgumentException("DataSetAttrs taglist must not be empty");
