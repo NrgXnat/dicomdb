@@ -14,6 +14,7 @@ import java.util.Set;
 import org.dcm4che2.data.Tag;
 
 import org.nrg.attr.ConversionFailureException;
+import org.nrg.attr.ExtAttrException;
 import org.nrg.dcm.TestAttrDef;
 import org.nrg.attr.ExtAttrValue;
 import org.nrg.dcm.FileSet;
@@ -188,11 +189,7 @@ public class AttrAdapterTest {
     List<ExtAttrValue> vals = null;
     try {
       vals = aa.getValuesGiven(scanSpec);
-    } catch (IOException e) {
-      fail(e.getMessage());
-    } catch (NoUniqueValueException e) {
-      fail(e.getMessage());
-    } catch (ConversionFailureException e) {
+    } catch (ExtAttrException e) {
       fail(e.getMessage());
     }
 
@@ -219,11 +216,7 @@ public class AttrAdapterTest {
     List<ExtAttrValue> vals = null;
     try {
       vals = aa.getValues();
-    } catch (IOException e) {
-      fail(e.getMessage());
-    } catch (NoUniqueValueException e) {
-      fail(e.getMessage());
-    } catch (ConversionFailureException e) {
+    } catch (ExtAttrException e) {
       fail(e.getMessage());
     }
 
@@ -311,7 +304,7 @@ public class AttrAdapterTest {
     } catch (ConversionFailureException e) {
       fail(e.getMessage() + " for " + e.getAttr());
       return;
-    } catch (IOException e) {
+    } catch (ExtAttrException e) {
       fail(e.getMessage());
       return;
     }
@@ -331,9 +324,7 @@ public class AttrAdapterTest {
     List<Set<ExtAttrValue>> vals = null;
     try {
       vals = aa.getMultipleValuesGiven(new HashMap<Integer,String>());
-    } catch (ConversionFailureException e) {
-      fail(e.getMessage());
-    } catch (IOException e) {
+    } catch (ExtAttrException e) {
       fail(e.getMessage());
     }
     assertNotNull(vals);

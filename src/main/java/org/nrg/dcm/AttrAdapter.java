@@ -19,6 +19,7 @@ import org.dcm4che2.util.TagUtils;
 
 import org.nrg.attr.AbstractAttrAdapter;
 import org.nrg.attr.ExtAttrDef;
+import org.nrg.attr.ExtAttrException;
 import org.nrg.attr.ExtAttrValue;
 import org.nrg.attr.NoUniqueValueException;
 import org.nrg.attr.ReadableAttrDefSet;
@@ -45,12 +46,20 @@ public class AttrAdapter extends AbstractAttrAdapter<Integer,String> {
     this.fs = fs;
   }
 
+  /*
+   * (non-Javadoc)
+   * @see org.nrg.attr.AbstractAttrAdapter#getUniqueCombinationsGivenValues(java.util.Map, java.util.Collection)
+   */
   @Override
   public Collection<Map<Integer,String>>
   getUniqueCombinationsGivenValues(final Map<Integer,String> given,
       final Collection<Integer> attrs)
-      throws IOException,ConversionFailureException {
-    return fs.getUniqueCombinationsGivenValues(given,attrs);
+      throws ExtAttrException {
+    try {
+      return fs.getUniqueCombinationsGivenValues(given,attrs);
+    } catch (IOException e) {
+      throw new ExtAttrException(e);
+    }
   }
 
   /**
