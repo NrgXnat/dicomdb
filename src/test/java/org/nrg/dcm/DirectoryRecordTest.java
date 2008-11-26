@@ -113,7 +113,6 @@ public class DirectoryRecordTest {
     assertEquals(1, p.getLower().size());
   }
 
-  @SuppressWarnings("unchecked")
   @Test
   public final void testPurge() {
     final String[] studyIDs = {"A", "B", "C", "D"};

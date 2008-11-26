@@ -47,7 +47,6 @@ public final class DataSetAttrs implements Iterable<Integer> {
    * @param maxTag largest tag value of attributes to be read
    * @throws IOException if file is empty or not a DICOM file
    */
-  @SuppressWarnings("unchecked")
   DataSetAttrs(final File file, final int maxTag) throws IOException {
     this.maxTag = maxTag;
     o = read(file, maxTag);
@@ -60,13 +59,6 @@ public final class DataSetAttrs implements Iterable<Integer> {
 
   }
 
-  DataSetAttrs(final File file, boolean foo, final Collection<DataElement> attrs) throws IOException {
-    // TODO: something sensible
-    tagSet = new TreeSet<Integer>();
-    maxTag = 0;
-    o = read(file, maxTag);
-  }
-  
   DataSetAttrs(final File file, final Collection<Integer> tags) throws IOException {
     if (tags.isEmpty())
       throw new IllegalArgumentException("DataSetAttrs taglist must not be empty");
