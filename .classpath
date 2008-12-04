@@ -12,5 +12,6 @@
 	<classpathentry kind="var" path="M2_REPO/org/slf4j/slf4j-api/1.5.0/slf4j-api-1.5.0.jar"/>
 	<classpathentry kind="var" path="M2_REPO/commons-lang/commons-lang/2.4/commons-lang-2.4.jar"/>
 	<classpathentry combineaccessrules="false" kind="src" path="/ExtAttr"/>
+	<classpathentry combineaccessrules="false" kind="src" path="/DicomUtils"/>
 	<classpathentry kind="output" path="target/classes"/>
 </classpath>

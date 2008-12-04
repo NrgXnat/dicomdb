@@ -40,6 +40,7 @@ import org.dcm4che2.net.TransferCapability;
 import org.dcm4che2.util.StringUtils;
 
 import org.nrg.attr.ConversionFailureException;
+import org.nrg.dcm.DicomUtils;
 
 /**
  * Finds DICOM files in a directory and manages access to attribute values
@@ -52,7 +53,7 @@ public final class FileSet {
   private static final String DICOMDIR = "DICOMDIR";
   private static final String DBPREFIX = "org.nrg.dcm";
   private static final String DBSUFFIX = "-db";
-  
+
   // Default Transfer Syntax UID (PS 3.5, section 10)
   private static final String DEFAULT_TS_UID = UID.ImplicitVRLittleEndian;
 
@@ -169,7 +170,7 @@ public final class FileSet {
     } else {
       patients = new LinkedHashSet<DirectoryRecord>();
       for (DirectoryRecord.Type type : DirectoryRecord.Type.getTypes()) {
-	recordTags.addAll(factory.getSelectionKeys(type));
+        recordTags.addAll(factory.getSelectionKeys(type));
       }
     }
 
@@ -219,9 +220,9 @@ public final class FileSet {
       qPathDeleteRow = db.prepareStatement("DELETE FROM " + tableName + " WHERE path=?");
 
       for (final String suffix : new String[]{".properties", ".script", ".data", ".backup", ".log", ".lck"}) {
-	File f = new File(dbf.getPath() + suffix);
-	dbFiles.add(f);
-	f.deleteOnExit();
+        File f = new File(dbf.getPath() + suffix);
+        dbFiles.add(f);
+        f.deleteOnExit();
       }
       dbf.delete(); // now we're done with the seed temp file
     } catch (SQLException e) {
@@ -255,12 +256,12 @@ public final class FileSet {
     for (final String pathname : pathnames) {
       final File file = new File(pathname);
       try {
-	qPathDeleteRow.setString(1, pathname);
-	qPathDeleteRow.execute();
-	imageFiles.remove(file);
-	removed.add(file);
+        qPathDeleteRow.setString(1, pathname);
+        qPathDeleteRow.execute();
+        imageFiles.remove(file);
+        removed.add(file);
       } catch (SQLException e) {
-	logger.error("Unable to remove " + file.getPath() + " from file set: " + e.getMessage());
+        logger.error("Unable to remove " + file.getPath() + " from file set: " + e.getMessage());
       }
     }
 
@@ -374,53 +375,53 @@ public final class FileSet {
       DirectoryRecord rec = null;
       final DirectoryRecord.Type type = DirectoryRecord.Type.getInstance(r.getString(Tag.DirectoryRecordType));
       if (type == null) {
-	logger.warn("Unrecognized DICOMDIR record type " + r.getString(Tag.DirectoryRecordType));
-	continue;
+        logger.warn("Unrecognized DICOMDIR record type " + r.getString(Tag.DirectoryRecordType));
+        continue;
       }
 
       String path = null;
       if (r.contains(Tag.ReferencedFileID)) {
-	// dcm4che breaks fields on the same character used as pathname separator ('\')
-	// this isn't such a bad thing, because we want to use the os-appropriate separator anyway
-	final File file = new File(dir, StringUtils.join(r.getStrings(Tag.ReferencedFileID), File.separatorChar)).getCanonicalFile();
-	assert file.getCanonicalPath().equals(file.getPath());
-	if (file.exists()) {
-	  path = file.getPath();
-	  if (DirectoryRecord.Type.INSTANCE.equals(type)) {
-	    files.add(file);
-	    final String cuid = r.getString(Tag.ReferencedSOPClassUIDInFile);
-	    final String tsuid = r.getString(Tag.ReferencedTransferSyntaxUIDInFile);
-	    if (cuid != null && tsuid != null) {
-	      if (!transferCapabilities.containsKey(cuid))
-		transferCapabilities.put(cuid, new HashSet<String>());
-	      transferCapabilities.get(cuid).add(tsuid);
-	      imageFiles.add(file);	// that's all the info we need for this file.
-	    }
-	  }
-	}
+        // dcm4che breaks fields on the same character used as pathname separator ('\')
+        // this isn't such a bad thing, because we want to use the os-appropriate separator anyway
+        final File file = new File(dir, StringUtils.join(r.getStrings(Tag.ReferencedFileID), File.separatorChar)).getCanonicalFile();
+        assert file.getCanonicalPath().equals(file.getPath());
+        if (file.exists()) {
+          path = file.getPath();
+          if (DirectoryRecord.Type.INSTANCE.equals(type)) {
+            files.add(file);
+            final String cuid = r.getString(Tag.ReferencedSOPClassUIDInFile);
+            final String tsuid = r.getString(Tag.ReferencedTransferSyntaxUIDInFile);
+            if (cuid != null && tsuid != null) {
+              if (!transferCapabilities.containsKey(cuid))
+                transferCapabilities.put(cuid, new HashSet<String>());
+              transferCapabilities.get(cuid).add(tsuid);
+              imageFiles.add(file);	// that's all the info we need for this file.
+            }
+          }
+        }
       }
 
       if (factory != null) {
-	// Extract the available information from the DICOMDIR
-	final Map<Integer,String> values = new HashMap<Integer,String>();
-	for (final int tag : factory.getSelectionKeys(type)) {
-	  values.put(tag, (tag == Tag.ReferencedFileID) ? path : r.getString(tag));
-	}
+        // Extract the available information from the DICOMDIR
+        final Map<Integer,String> values = new HashMap<Integer,String>();
+        for (final int tag : factory.getSelectionKeys(type)) {
+          values.put(tag, (tag == Tag.ReferencedFileID) ? path : r.getString(tag));
+        }
 
-	rec = factory.newInstance(type, upper, values);
+        rec = factory.newInstance(type, upper, values);
 
-	if (DirectoryRecord.Type.PATIENT.equals(type)) {
-	  if (upper != null)
-	    throw new IOException("PATIENT directory record entry not at top level in DICOMDIR");
-	  patients.add(rec);
-	} else if (upper == null) {
-	  throw new IOException(type + " directory record entry without upper level in DICOMDIR");
-	}
+        if (DirectoryRecord.Type.PATIENT.equals(type)) {
+          if (upper != null)
+            throw new IOException("PATIENT directory record entry not at top level in DICOMDIR");
+          patients.add(rec);
+        } else if (upper == null) {
+          throw new IOException(type + " directory record entry without upper level in DICOMDIR");
+        }
       }
 
       final DicomObject c = dcd.findFirstChildRecord(r);
       if (c != null)
-	files.addAll(readFileSetRecords(dir, dcd, c, rec));
+        files.addAll(readFileSetRecords(dir, dcd, c, rec));
     } catch (IOException e) {	// IOException is bad news for our ability to continue
       throw e;
     } catch (Exception e) {	// Other exceptions are troubling but not necessarily disasters
@@ -453,22 +454,22 @@ public final class FileSet {
     for (final File file : infiles) {
       final File cfile = file.getCanonicalFile();
       if (cfile.isDirectory()) {
-	directories.add(cfile);
-	roots.add(cfile);
+        directories.add(cfile);
+        roots.add(cfile);
       } else if (DICOMDIR.equals(cfile.getName())) {
-	// If this is a DICOMDIR, it indexes lots of files.
-	final DicomDirReader dcd = new DicomDirReader(cfile);
-	final File dir = cfile.getParentFile();
-	files.addAll(readFileSetRecords(dir, dcd, dcd.findFirstRootRecord(), null));
-	dcd.close();
-	roots.add(dir);
+        // If this is a DICOMDIR, it indexes lots of files.
+        final DicomDirReader dcd = new DicomDirReader(cfile);
+        final File dir = cfile.getParentFile();
+        files.addAll(readFileSetRecords(dir, dcd, dcd.findFirstRootRecord(), null));
+        dcd.close();
+        roots.add(dir);
       } else {
-	files.add(cfile);
-	roots.add(cfile.getParentFile());
+        files.add(cfile);
+        roots.add(cfile.getParentFile());
       }
       if (pn != null) {
-	pn.setMaximum(directories.size() + files.size());
-	pn.setProgress(progress);
+        pn.setMaximum(directories.size() + files.size());
+        pn.setProgress(progress);
       }
     }
 
@@ -482,41 +483,41 @@ public final class FileSet {
       assert dir.getPath().equals(dir.getCanonicalPath());	// we add only canonical paths
 
       if (pn != null) {
-	pn.setNote(dir.getPath());
+        pn.setNote(dir.getPath());
       }
 
       boolean dirsAdded = false;
 
       final File dcmdir = new File(dir, DICOMDIR);
       if (dcmdir.exists()) {
-	// If there's a DICOMDIR in this directory, assume that it indexes all files
-	// in this directory and its subdirectories.
-	final DicomDirReader dcd = new DicomDirReader(dcmdir);
-	files.addAll(readFileSetRecords(dir, dcd, dcd.findFirstRootRecord(), null));
-	dcd.close();
+        // If there's a DICOMDIR in this directory, assume that it indexes all files
+        // in this directory and its subdirectories.
+        final DicomDirReader dcd = new DicomDirReader(dcmdir);
+        files.addAll(readFileSetRecords(dir, dcd, dcd.findFirstRootRecord(), null));
+        dcd.close();
       } else {
-	for (final File file : dir.listFiles()) {
-	  final File cfile = file.getCanonicalFile();
-	  if (file.isDirectory()) {
-	    // Try not to follow symbolic links (this is an imperfect kludge)
-	    if (cfile.getPath().equals(file.getAbsolutePath())) {
-	      directories.add(cfile);
-	      dirsAdded = true;
-	    }
-	  } else {
-	    files.add(cfile);
-	  }
-	}
+        for (final File file : dir.listFiles()) {
+          final File cfile = file.getCanonicalFile();
+          if (file.isDirectory()) {
+            // Try not to follow symbolic links (this is an imperfect kludge)
+            if (cfile.getPath().equals(file.getAbsolutePath())) {
+              directories.add(cfile);
+              dirsAdded = true;
+            }
+          } else {
+            files.add(cfile);
+          }
+        }
 
-	if (pn != null) {
-	  pn.setMaximum(directories.size() + files.size());
-	  pn.setProgress(progress);
-	}
+        if (pn != null) {
+          pn.setMaximum(directories.size() + files.size());
+          pn.setProgress(progress);
+        }
 
-	// If we've added any directories, need to rebuild the iterator.
-	if (dirsAdded) {
-	  di = directories.iterator();
-	}
+        // If we've added any directories, need to rebuild the iterator.
+        if (dirsAdded) {
+          di = directories.iterator();
+        }
       }
     }
 
@@ -525,8 +526,8 @@ public final class FileSet {
 
     for (final File file : files) {
       if (pn != null) {
-	if (pn.isCanceled()) return;
-	pn.setNote(file.getPath());
+        if (pn.isCanceled()) return;
+        pn.setNote(file.getPath());
       }
 
       assert !file.isDirectory();
@@ -534,82 +535,82 @@ public final class FileSet {
 
       // Don't read a file more than once.
       if (imageFiles.contains(file)) {
-	if (pn != null) pn.setProgress(++progress);
-	continue;
+        if (pn != null) pn.setProgress(++progress);
+        continue;
       }
 
       // Try reading the file as a DICOM object.
       final DataSetAttrs attrs;
       try {
-	attrs = new DataSetAttrs(file, recordTags);
+        attrs = new DataSetAttrs(file, recordTags);
       } catch (IOException e) {
-	if (pn != null) pn.setProgress(++progress);
-	continue;   // not a DICOM object; move on to next file
+        if (pn != null) pn.setProgress(++progress);
+        continue;   // not a DICOM object; move on to next file
       }
 
       // Extract information about required transfer capabilities
       try {
-	final String cuid = attrs.get(Tag.SOPClassUID);
-    final String tsuid = attrs.get(Tag.TransferSyntaxUID);
-	if (!transferCapabilities.containsKey(cuid))
-	  transferCapabilities.put(cuid, new HashSet<String>());
-	transferCapabilities.get(cuid).add(tsuid == null ? DEFAULT_TS_UID : tsuid);
+        final String cuid = attrs.get(Tag.SOPClassUID);
+        final String tsuid = attrs.get(Tag.TransferSyntaxUID);
+        if (!transferCapabilities.containsKey(cuid))
+          transferCapabilities.put(cuid, new HashSet<String>());
+        transferCapabilities.get(cuid).add(tsuid == null ? DEFAULT_TS_UID : tsuid);
       } catch (ConversionFailureException e) {
-	logger.warn("attribute conversion failed: " + e.getMessage());
+        logger.warn("attribute conversion failed: " + e.getMessage());
       }
 
       imageFiles.add(file);
 
       if (factory != null) {
-	// build a Patient record; if a match already exists, use that instead.
-	boolean isNewPatient = true;
-	final Map<Integer,String> patientValues = new HashMap<Integer,String>();
-	for (final int tag : factory.getSelectionKeys(DirectoryRecord.Type.PATIENT)) try {
-	  patientValues.put(tag, attrs.get(tag));
-	} catch (ConversionFailureException e) {}
+        // build a Patient record; if a match already exists, use that instead.
+        boolean isNewPatient = true;
+        final Map<Integer,String> patientValues = new HashMap<Integer,String>();
+        for (final int tag : factory.getSelectionKeys(DirectoryRecord.Type.PATIENT)) try {
+          patientValues.put(tag, attrs.get(tag));
+        } catch (ConversionFailureException e) {}
 
-	DirectoryRecord patient = factory.newInstance(DirectoryRecord.Type.PATIENT, null, patientValues);
-	for (final DirectoryRecord p : patients)
-	  if (p.equals(patient)) { patient = p; isNewPatient = false; break; }
-	if (isNewPatient) patients.add(patient);
+        DirectoryRecord patient = factory.newInstance(DirectoryRecord.Type.PATIENT, null, patientValues);
+        for (final DirectoryRecord p : patients)
+          if (p.equals(patient)) { patient = p; isNewPatient = false; break; }
+        if (isNewPatient) patients.add(patient);
 
-	// build the Study; we don't just set the parent in the constructor because
-	// we might reuse an older instance instead, in which case this Study object
-	// will be discarded, and we don't want the Patient to have a reference to it.
-	final Map<Integer,String> studyValues = new HashMap<Integer,String>();
-	for (final int tag : factory.getSelectionKeys(DirectoryRecord.Type.STUDY)) try {
-	  studyValues.put(tag, attrs.get(tag));
-	} catch (ConversionFailureException e) {}
-	DirectoryRecord study = factory.newInstance(DirectoryRecord.Type.STUDY, null, studyValues);
-	for (DirectoryRecord s : patient.getLower())
-	  if (s.equals(study)) { study = s; break; }
-	study.setUpper(patient);
+        // build the Study; we don't just set the parent in the constructor because
+        // we might reuse an older instance instead, in which case this Study object
+        // will be discarded, and we don't want the Patient to have a reference to it.
+        final Map<Integer,String> studyValues = new HashMap<Integer,String>();
+        for (final int tag : factory.getSelectionKeys(DirectoryRecord.Type.STUDY)) try {
+          studyValues.put(tag, attrs.get(tag));
+        } catch (ConversionFailureException e) {}
+        DirectoryRecord study = factory.newInstance(DirectoryRecord.Type.STUDY, null, studyValues);
+        for (DirectoryRecord s : patient.getLower())
+          if (s.equals(study)) { study = s; break; }
+        study.setUpper(patient);
 
-	// build the Series (no Study in constructor: see note for Study above)
-	final Map<Integer,String> seriesValues = new HashMap<Integer,String>();
-	for (final int tag : factory.getSelectionKeys(DirectoryRecord.Type.SERIES)) try {
-	  seriesValues.put(tag, attrs.get(tag));
-	} catch (ConversionFailureException e) {}
-	DirectoryRecord series = factory.newInstance(DirectoryRecord.Type.SERIES, null, seriesValues);
-	for (DirectoryRecord s : study.getLower())
-	  if (s.equals(series)) { series = s; break; }
-	series.setUpper(study);
+        // build the Series (no Study in constructor: see note for Study above)
+        final Map<Integer,String> seriesValues = new HashMap<Integer,String>();
+        for (final int tag : factory.getSelectionKeys(DirectoryRecord.Type.SERIES)) try {
+          seriesValues.put(tag, attrs.get(tag));
+        } catch (ConversionFailureException e) {}
+        DirectoryRecord series = factory.newInstance(DirectoryRecord.Type.SERIES, null, seriesValues);
+        for (DirectoryRecord s : study.getLower())
+          if (s.equals(series)) { series = s; break; }
+        series.setUpper(study);
 
-	// finally, build the Image (no Series in constructor: see note for Study above)
-	final Map<Integer,String> imageValues = new HashMap<Integer,String>();
-	for (int tag : factory.getSelectionKeys(DirectoryRecord.Type.INSTANCE)) try {
-	  imageValues.put(tag, attrs.get(tag));
-	} catch (ConversionFailureException e) {}
-	imageValues.put(Tag.ReferencedFileID, file.getPath());
+        // finally, build the Image (no Series in constructor: see note for Study above)
+        final Map<Integer,String> imageValues = new HashMap<Integer,String>();
+        for (int tag : factory.getSelectionKeys(DirectoryRecord.Type.INSTANCE)) try {
+          imageValues.put(tag, attrs.get(tag));
+        } catch (ConversionFailureException e) {}
+        imageValues.put(Tag.ReferencedFileID, file.getPath());
 
-	DirectoryRecord image = factory.newInstance(DirectoryRecord.Type.INSTANCE, null, imageValues);
-	for (DirectoryRecord i : series.getLower())
-	  if (i.equals(image)) { image = i; break; }
-	image.setUpper(series);
+        DirectoryRecord image = factory.newInstance(DirectoryRecord.Type.INSTANCE, null, imageValues);
+        for (DirectoryRecord i : series.getLower())
+          if (i.equals(image)) { image = i; break; }
+        image.setUpper(series);
       }
 
       if (pn != null) {
-	pn.setProgress(++progress);
+        pn.setProgress(++progress);
       }
     }
   }
@@ -658,9 +659,9 @@ public final class FileSet {
     if (declaredComplete.containsKey(f)) {
       final int[] prevRange = declaredComplete.get(f);
       if (prevRange[0] < tagRange[0] && tagRange[0] <= prevRange[1])
-	tagRange[0] = prevRange[0];
+        tagRange[0] = prevRange[0];
       if (prevRange[0] <= tagRange[1] && tagRange[1] <= prevRange[1])
-	tagRange[1] = prevRange[1];
+        tagRange[1] = prevRange[1];
     }
     declaredComplete.put(f, tagRange);
   }
@@ -677,22 +678,22 @@ public final class FileSet {
 
     try {
       for (final int tag : attrs) {
-	if (!tagToCol.containsKey(tag)) {      // no column for this attribute; add one.
-	  tagToCol.put(tag, String.format(COLUMN_FORMAT, tag));
-	  final Statement s = db.createStatement();
-	  s.execute("ALTER TABLE " + tableName + " ADD COLUMN " + tagToCol.get(tag) + " VARCHAR");
-	  for (SQLWarning warning = s.getWarnings(); warning != null; warning = warning.getNextWarning())
-	    logger.warn(warning);
+        if (!tagToCol.containsKey(tag)) {      // no column for this attribute; add one.
+          tagToCol.put(tag, String.format(COLUMN_FORMAT, tag));
+          final Statement s = db.createStatement();
+          s.execute("ALTER TABLE " + tableName + " ADD COLUMN " + tagToCol.get(tag) + " VARCHAR");
+          for (SQLWarning warning = s.getWarnings(); warning != null; warning = warning.getNextWarning())
+            logger.warn(warning);
 
-	  s.close();
-	}
+          s.close();
+        }
       }
 
       qPathTestRow.setString(1, path);
       final ResultSet rs = qPathTestRow.executeQuery();
       if (!rs.next()) { // if no match, we'll insert a new row
-	qPathAddRow.setString(1, path);
-	qPathAddRow.execute();
+        qPathAddRow.setString(1, path);
+        qPathAddRow.execute();
       }
     } catch (SQLException e) {
       logger.error("SQL error adding row: " + e.getMessage());
@@ -708,16 +709,16 @@ public final class FileSet {
     for (final int tag : attrs) {
       String val = attrs.get(tag); 
       if (null != val) {
-	if (0 < maxValueLength && maxValueLength < val.length())
-	  val = String.format(valueTruncateFormat, val.substring(0, maxValueLength));
-	assignments.add(String.format("%1$s='%2$s'", tagToCol.get(tag), StringEscapeUtils.escapeSql(val)));
+        if (0 < maxValueLength && maxValueLength < val.length())
+          val = String.format(valueTruncateFormat, val.substring(0, maxValueLength));
+        assignments.add(String.format("%1$s='%2$s'", tagToCol.get(tag), StringEscapeUtils.escapeSql(val)));
       }
     }
 
     if (assignments.isEmpty())
       return;
 
-    sb.append(Utils.join(assignments, ", "));
+    DicomUtils.join(sb, assignments, ", ");
     sb.append(" WHERE path='");
     sb.append(path);
     sb.append("'");
@@ -765,7 +766,7 @@ public final class FileSet {
     tags = new HashSet<Integer>(tags);  // make local copy of set so we can modify safely
     for (Iterator<Integer> tagi = tags.iterator(); tagi.hasNext(); )
       if (isCacheComplete(tagi.next()))
-	tagi.remove();
+        tagi.remove();
     if (tags.isEmpty())
       return;
 
@@ -774,8 +775,8 @@ public final class FileSet {
     for (File file : imageFiles) {
       cache(file, tags);
       if (pn != null) {
-	if (pn.isCanceled()) return;
-	pn.setProgress(++progress);
+        if (pn.isCanceled()) return;
+        pn.setProgress(++progress);
       }
     }
     if (pn != null) pn.close();
@@ -815,8 +816,8 @@ public final class FileSet {
     for (final File file : files) {
       cache(file, minTag, maxTag);
       if (pn != null) {
-	if (pn.isCanceled()) return;
-	pn.setProgress(++progress);
+        if (pn.isCanceled()) return;
+        pn.setProgress(++progress);
       }
     }
     if (pn != null) pn.close();
@@ -845,23 +846,22 @@ public final class FileSet {
     final StringBuilder sb = new StringBuilder("SELECT path FROM ");
     sb.append(tableName);
     sb.append(" WHERE ");
-    sb.append(Utils.join(       // construct AND-separated list of constraints
-	new Utils.Mapper<Integer,String>(values.keySet()) {
-	  @Override
-	  public String of(Integer i) {
-	    return String.format("%1$s='%2$s'", tagToCol.get(i), StringEscapeUtils.escapeSql(values.get(i)));
-	  }
-	}.map(),
-    " AND "));
+    DicomUtils.join(sb,
+        new Utils.Mapper<Integer,String>(values.keySet()) {
+      public String of(Integer i) {
+        return String.format("%1$s='%2$s'", tagToCol.get(i), StringEscapeUtils.escapeSql(values.get(i)));
+      }
+    }.map(),
+    " AND ");
 
     final Set<File> files = new LinkedHashSet<File>();
     try {
       final Statement s = db.createStatement();
       for (final ResultSet rs = s.executeQuery(sb.toString()); rs.next(); ) {
-	final String path = rs.getString(1);
-	if (rs.wasNull()) throw new IOException("NULL path value in cache");
-	assert path != null;
-	files.add(new File(path));
+        final String path = rs.getString(1);
+        if (rs.wasNull()) throw new IOException("NULL path value in cache");
+        assert path != null;
+        files.add(new File(path));
       }
       s.close();
     } catch (SQLException e) {
@@ -891,7 +891,7 @@ public final class FileSet {
   public Set<Map<Integer,String>> getUniqueCombinations(final Integer... tags)
   throws IOException,ConversionFailureException {
     return getUniqueCombinationsGivenValues(new HashMap<Integer,String>(),
-	Arrays.asList(tags));
+        Arrays.asList(tags));
   }
 
 
@@ -919,12 +919,11 @@ public final class FileSet {
     final TreeSet<Integer> tags = new TreeSet<Integer>(requested);
 
     StringBuilder sb = new StringBuilder("SELECT DISTINCT ");
-    sb.append(Utils.join(       // construct comma-separated list of requested tag names
-	new Utils.Mapper<Integer,String>(tags) {
-	  @Override
-	  public String of(Integer i) { return tagToCol.get(i); }
-	}.map(),
-    ", "));
+    DicomUtils.join(sb,
+        new Utils.Mapper<Integer,String>(tags) {
+      public String of(Integer i) { return tagToCol.get(i); }
+    }.map(),
+    ", ");
 
     sb.append(" FROM ");
     sb.append(tableName);
@@ -933,14 +932,13 @@ public final class FileSet {
     if (!given.isEmpty()) {
       sb.append(" WHERE ");
 
-      sb.append(Utils.join(       // construct AND-separated list of constraints
-	  new Utils.Mapper<Integer,String>(given.keySet()) {
-	    @Override
-	    public String of(Integer i) {
-	      return String.format("%1$s='%2$s'", tagToCol.get(i), given.get(i));
-	    }
-	  }.map(),
-      " AND "));
+      DicomUtils.join(sb,
+          new Utils.Mapper<Integer,String>(given.keySet()) {
+        public String of(Integer i) {
+          return String.format("%1$s='%2$s'", tagToCol.get(i), given.get(i));
+        }
+      }.map(),
+      " AND ");
     }
 
     final Set<Map<Integer, String>> combs = new HashSet<Map<Integer,String>>();
@@ -948,14 +946,14 @@ public final class FileSet {
       final Statement s = db.createStatement();
       final ResultSet rs = s.executeQuery(sb.toString());
       while (rs.next()) {
-	final Map<Integer,String> vals = new HashMap<Integer,String>();
-	int i = 1;
-	for (final int tag : tags) {
-	  final String val = rs.getString(i++);
-	  if (val != null)
-	    vals.put(tag,val);
-	}
-	combs.add(vals);
+        final Map<Integer,String> vals = new HashMap<Integer,String>();
+        int i = 1;
+        for (final int tag : tags) {
+          final String val = rs.getString(i++);
+          if (val != null)
+            vals.put(tag,val);
+        }
+        combs.add(vals);
       }
     } catch (SQLException e) {
       throw new IOException("error accessing hsqldb: " + e.getMessage());       // TODO: better error handling
@@ -998,10 +996,10 @@ public final class FileSet {
     for (int tag : tags) try {
       final Statement s = db.createStatement();
       final ResultSet rs = s.executeQuery(String.format("SELECT DISTINCT %1$s FROM %2$s",
-	  tagToCol.get(tag), tableName));
+          tagToCol.get(tag), tableName));
       final Set<String> results = new HashSet<String>();
       while (rs.next())
-	results.add(rs.getString(1));
+        results.add(rs.getString(1));
       values.put(tag, results);
       s.close();
     } catch (SQLException e) {
@@ -1049,12 +1047,12 @@ public final class FileSet {
       fillCache(files, tags.first(), tags.last());
 
     final StringBuilder sb = new StringBuilder("SELECT path, ");
-    sb.append(Utils.join(       // construct comma-separated list of requested tag names
-	new Utils.Mapper<Integer,String>(tags) {
-	  @Override
-	  public String of(Integer i) { return tagToCol.get(i); }
-	}.map(),
-    ", "));
+    DicomUtils.join(sb,
+        new Utils.Mapper<Integer,String>(tags) {
+      @Override
+      public String of(Integer i) { return tagToCol.get(i); }
+    }.map(),
+    ", ");
     sb.append(" FROM ");
     sb.append(tableName);
 
@@ -1062,12 +1060,12 @@ public final class FileSet {
       final Statement s = db.createStatement();
       final ResultSet rs = s.executeQuery(sb.toString());
       while (rs.next()) {
-	final File file = new File(rs.getString(1));
-	if (files.contains(file)) {
-	  int i = 2;
-	  for (final int tag : tags)
-	    vals.get(tag).add(rs.getString(i++));
-	}
+        final File file = new File(rs.getString(1));
+        if (files.contains(file)) {
+          int i = 2;
+          for (final int tag : tags)
+            vals.get(tag).add(rs.getString(i++));
+        }
       }
       s.close();
     } catch (SQLException e) {
@@ -1135,19 +1133,17 @@ public final class FileSet {
     final TreeSet<Integer> tags = new TreeSet<Integer>();
     for (final int tag : tagToCol.keySet())
       if (minTag <= tag && tag <= maxTag)
-	tags.add(tag);
+        tags.add(tag);
 
     StringBuilder sb = new StringBuilder("SELECT ");
 
     // build comma-separated list of column names for requested tags
-    sb.append(Utils.join(
-	new Utils.Mapper<Integer,String>(tags) {
-	  @Override
-	  public String of(Integer i) { return tagToCol.get(i); }
-	  @Override
-	  public boolean filter(Integer tag) { return minTag <= tag && tag <= maxTag; }
-	}.map(),
-    ", "));
+    DicomUtils.join(sb,
+        new Utils.Mapper<Integer,String>(tags) {
+      public String of(Integer i) { return tagToCol.get(i); }
+      public boolean filter(Integer tag) { return minTag <= tag && tag <= maxTag; }
+    }.map(),
+    ", ");
 
     sb.append(" FROM ");
     sb.append(tableName);
@@ -1159,13 +1155,13 @@ public final class FileSet {
       final Statement s = db.createStatement();
       final ResultSet rs = s.executeQuery(sb.toString());
       if (rs.next()) {
-	int col = 1;
-	for (final int tag : tags)     // iteration order must be same as above
-	  vals.put(tag, rs.getString(col++));
-	if (rs.next())
-	  logger.warn("Multiple rows found for " + file.getPath());
+        int col = 1;
+        for (final int tag : tags)     // iteration order must be same as above
+          vals.put(tag, rs.getString(col++));
+        if (rs.next())
+          logger.warn("Multiple rows found for " + file.getPath());
       } else {
-	logger.error(file.getPath() + " was cached but is missing from database");
+        logger.error(file.getPath() + " was cached but is missing from database");
       }
       s.close();
     } catch (SQLException e) {
@@ -1202,13 +1198,13 @@ public final class FileSet {
     for (final File file : files) {
       final Map<Integer,String> fv = getValuesFromFile(file, minTag, maxTag);
       for (Map.Entry<Integer,String> e : fv.entrySet()) {
-	final int tag = e.getKey();
-	if (vals.containsKey(tag))
-	  vals.put(tag, new HashSet<String>());
-	vals.get(tag).add(e.getValue());
+        final int tag = e.getKey();
+        if (vals.containsKey(tag))
+          vals.put(tag, new HashSet<String>());
+        vals.get(tag).add(e.getValue());
       }
       if (pn != null)
-	pn.setProgress(++progress);
+        pn.setProgress(++progress);
     }
 
     return vals;

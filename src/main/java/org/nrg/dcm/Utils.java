@@ -16,20 +16,7 @@ import java.util.LinkedList;
  */
 public final class Utils {
   private Utils() {};   // prevent instantiation
-  
-  static public String join(final Collection<String> items, final String delim) {
-    if (items.isEmpty()) return "";
-    final StringBuilder sb = new StringBuilder();
-    final Iterator<String> ii = items.iterator();
-    assert ii.hasNext();        // empty collections filtered out above
-    sb.append(ii.next());
-    while (ii.hasNext()) {
-      sb.append(delim);
-      sb.append(ii.next());
-    }
-    return sb.toString();
-  }
-  
+
   static public abstract class Mapper<E,V> implements Iterable<V> {
     abstract protected V of(E e);
     
