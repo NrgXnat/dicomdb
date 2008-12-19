@@ -21,6 +21,7 @@ import java.util.zip.GZIPInputStream;
 
 import org.dcm4che2.data.DicomObject;
 import org.dcm4che2.data.DicomElement;
+import org.dcm4che2.data.Tag;
 import org.dcm4che2.data.VR;
 import org.dcm4che2.io.DicomInputStream;
 import org.dcm4che2.io.StopTagInputHandler;
@@ -72,32 +73,54 @@ public final class DataSetAttrs implements Iterable<Integer> {
   }
 
   
-  private static DicomObject read(final File file, final int maxTag) throws IOException {
-    InputStream fin = null;
-    BufferedInputStream bin = null;
-    final DicomObject o;
+  private static DicomObject read(final File file, final int maxTag)
+      throws IOException {
+    InputStream fin = new FileInputStream(file);
     try {
-      fin = new FileInputStream(file);
-      if (file.getName().endsWith(GZIP_SUFFIX))
+      if (file.getName().endsWith(GZIP_SUFFIX)) {
 	fin = new GZIPInputStream(fin);
-      bin = new BufferedInputStream(fin);
-      final DicomInputStream in = new DicomInputStream(bin);
-      in.setHandler(new StopTagInputHandler(maxTag+1));
-      o = in.readDicomObject();
-    } catch (IOException e) {
-      throw e;
-    } catch (Throwable e) {	// weird things can happen
-      throw new IOException(file.getPath() + " is not a valid DICOM object: " + e.getMessage());
+      }
+      final BufferedInputStream bin = new BufferedInputStream(fin);
+      try {
+	final DicomInputStream in = new DicomInputStream(bin);
+	try {
+	  if (maxTag > 0) {
+	    in.setHandler(new StopTagInputHandler(maxTag));
+	  }
+	  final DicomObject o = in.readDicomObject();
+	  if (o.contains(Tag.FileMetaInformationVersion)) {
+	    // looks part 10 compliant; assume it's valid
+	    return o;
+	  } else if (maxTag > 0 && maxTag < Tag.SOPClassUID) {
+	    // A non-part-10 compliant file might still be usable; a
+	    // good test is to see whether the SOP Class UID is set
+	    // (it's required).  If we haven't read that attribute
+	    // because the stop tag is too low, try again with a
+	    // larger stop tag.
+	    return read(file, Tag.SOPClassUID);
+	  } else if (o.contains(Tag.SOPClassUID)) {
+	    // non-part-10 compliant file has SOP Class UID set; it's
+	    // probably okay.
+	    return o;
+	  } else {
+	    throw new IOException(file.getPath()
+				  + " is not a valid DICOM object:"
+				  + " no SOP class UID");
+	  }
+	} catch (IOException e) {
+	  throw e;
+	} catch (Exception e) {
+	  throw new IOException(file.getPath() + " could not be read: "
+				+ e.getMessage());
+	} finally {
+	  try { in.close(); } catch (IOException ignore) {}
+	}
+      } finally {
+	try { bin.close(); } catch (IOException ignore) {}
+      }
     } finally {
-      if (bin != null)
-	bin.close();
-      if (fin != null)
-	fin.close();
+      try { fin.close(); } catch (IOException ignore) {}
     }
-    
-    if (!o.contains(org.dcm4che2.data.Tag.SOPClassUID))
-      throw new IOException(file.getPath() + " is not a valid DICOM object: no SOP class UID");
-    return o;
   }
   
 
