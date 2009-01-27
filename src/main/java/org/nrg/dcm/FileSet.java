@@ -971,10 +971,7 @@ public final class FileSet {
    */
   public Set<String> getUniqueValues(final int tag)
   throws IOException,ConversionFailureException {
-    final HashSet<Integer> tags = new HashSet<Integer>();
-    tags.add(tag);
-    final Map<Integer,Set<String>> valueMap = getUniqueValues(tags);
-    return valueMap.get(tag);
+    return getUniqueValues(Arrays.asList(tag)).get(tag);
   }
 
 
