@@ -40,9 +40,9 @@ public final class DataSetAttrs implements Iterable<Integer> {
   private final DicomObject o;
   private final int maxTag;
   private final SortedSet<Integer> tagSet;
-  
+
   private final static String GZIP_SUFFIX = ".gz";
-  
+
   /**
    * @param file DICOM file from which attributes are to be read
    * @param maxTag largest tag value of attributes to be read
@@ -72,57 +72,65 @@ public final class DataSetAttrs implements Iterable<Integer> {
     this(file,Integer.MAX_VALUE);
   }
 
-  
+
+  public String toString() {
+    final StringBuilder sb = new StringBuilder(super.toString());
+    sb.append(new Utils.Mapper<Integer,String>(tagSet) {
+      protected String of(Integer i) { return TagUtils.toString(i); }
+    }.map());
+    return sb.toString();
+  }
+
   private static DicomObject read(final File file, final int maxTag)
-      throws IOException {
+  throws IOException {
     InputStream fin = new FileInputStream(file);
     try {
       if (file.getName().endsWith(GZIP_SUFFIX)) {
-	fin = new GZIPInputStream(fin);
+        fin = new GZIPInputStream(fin);
       }
       final BufferedInputStream bin = new BufferedInputStream(fin);
       try {
-	final DicomInputStream in = new DicomInputStream(bin);
-	try {
-	  if (maxTag > 0) {
-	    in.setHandler(new StopTagInputHandler(maxTag));
-	  }
-	  final DicomObject o = in.readDicomObject();
-	  if (o.contains(Tag.FileMetaInformationVersion)) {
-	    // looks part 10 compliant; assume it's valid
-	    return o;
-	  } else if (maxTag > 0 && maxTag < Tag.SOPClassUID) {
-	    // A non-part-10 compliant file might still be usable; a
-	    // good test is to see whether the SOP Class UID is set
-	    // (it's required).  If we haven't read that attribute
-	    // because the stop tag is too low, try again with a
-	    // larger stop tag.
-	    return read(file, Tag.SOPClassUID);
-	  } else if (o.contains(Tag.SOPClassUID)) {
-	    // non-part-10 compliant file has SOP Class UID set; it's
-	    // probably okay.
-	    return o;
-	  } else {
-	    throw new IOException(file.getPath()
-				  + " is not a valid DICOM object:"
-				  + " no SOP class UID");
-	  }
-	} catch (IOException e) {
-	  throw e;
-	} catch (Exception e) {
-	  throw new IOException(file.getPath() + " could not be read: "
-				+ e.getMessage());
-	} finally {
-	  try { in.close(); } catch (IOException ignore) {}
-	}
+        final DicomInputStream in = new DicomInputStream(bin);
+        try {
+          if (maxTag > 0) {
+            in.setHandler(new StopTagInputHandler(maxTag));
+          }
+          final DicomObject o = in.readDicomObject();
+          if (o.contains(Tag.FileMetaInformationVersion)) {
+            // looks part 10 compliant; assume it's valid
+            return o;
+          } else if (maxTag > 0 && maxTag < Tag.SOPClassUID) {
+            // A non-part-10 compliant file might still be usable; a
+            // good test is to see whether the SOP Class UID is set
+            // (it's required).  If we haven't read that attribute
+            // because the stop tag is too low, try again with a
+            // larger stop tag.
+            return read(file, Tag.SOPClassUID);
+          } else if (o.contains(Tag.SOPClassUID)) {
+            // non-part-10 compliant file has SOP Class UID set; it's
+            // probably okay.
+            return o;
+          } else {
+            throw new IOException(file.getPath()
+                + " is not a valid DICOM object:"
+                + " no SOP class UID");
+          }
+        } catch (IOException e) {
+          throw e;
+        } catch (Exception e) {
+          throw new IOException(file.getPath() + " could not be read: "
+              + e.getMessage());
+        } finally {
+          try { in.close(); } catch (IOException ignore) {}
+        }
       } finally {
-	try { bin.close(); } catch (IOException ignore) {}
+        try { bin.close(); } catch (IOException ignore) {}
       }
     } finally {
       try { fin.close(); } catch (IOException ignore) {}
     }
   }
-  
+
 
   private interface Converter {
     public String convert(DicomObject o, DicomElement e) throws ConversionFailureException;
@@ -134,46 +142,46 @@ public final class DataSetAttrs implements Iterable<Integer> {
       static final String sequenceDisplay = "(sequence)";
       public String convert(final DicomObject o, final DicomElement e) throws ConversionFailureException {
         throw new ConversionFailureException(e.tag(), sequenceDisplay,
-            "no conversion defined for data type SQ");
-       }
-    });
-    
-    conversions.put(VR.UN, new Converter() {
-      public String convert(final DicomObject o, final DicomElement e) {
-      	return e.getString(o.getSpecificCharacterSet(), false);
+        "no conversion defined for data type SQ");
       }
     });
-    
-    conversions.put(VR.AT, new Converter() {
-    	public String convert(final DicomObject o, final DicomElement e) {
-    		final int[] vals = e.getInts(false);
-    		final StringBuilder sb = new StringBuilder();
-    		if (vals.length > 0)
-    			sb.append(TagUtils.toString(vals[0]));
-    		for (int i = 1; i < vals.length; i++) {
-    			sb.append('\\');
-    			sb.append(TagUtils.toString(vals[i]));
-    		}
-    		return sb.toString();
-    	}
+
+    conversions.put(VR.UN, new Converter() {
+      public String convert(final DicomObject o, final DicomElement e) {
+        return e.getString(o.getSpecificCharacterSet(), false);
+      }
     });
-    
+
+    conversions.put(VR.AT, new Converter() {
+      public String convert(final DicomObject o, final DicomElement e) {
+        final int[] vals = e.getInts(false);
+        final StringBuilder sb = new StringBuilder();
+        if (vals.length > 0)
+          sb.append(TagUtils.toString(vals[0]));
+        for (int i = 1; i < vals.length; i++) {
+          sb.append('\\');
+          sb.append(TagUtils.toString(vals[i]));
+        }
+        return sb.toString();
+      }
+    });
+
     conversions.put(VR.OB, new Converter() {
-    	public String convert(final DicomObject o, final DicomElement e) {
-    		return VR.OB.toString(e.getBytes(), o.bigEndian(), o.getSpecificCharacterSet());
-    	}
+      public String convert(final DicomObject o, final DicomElement e) {
+        return VR.OB.toString(e.getBytes(), o.bigEndian(), o.getSpecificCharacterSet());
+      }
     });
   }
-  
+
   private final static Set<VR> ignoredVRs = new HashSet<VR>();
   static {
     ignoredVRs.add(VR.SQ);
   }
-  
+
 
   public static String convert(final DicomObject o, final int tag) throws ConversionFailureException {
-  	final DicomElement de = o.get(tag);
-  	if (null == de) return null;
+    final DicomElement de = o.get(tag);
+    if (null == de) return null;
     final VR vr = de.vr();
     if (conversions.containsKey(vr)) {
       return conversions.get(vr).convert(o, de);
@@ -181,10 +189,10 @@ public final class DataSetAttrs implements Iterable<Integer> {
       // all other data types can be treated as simple strings, maybe with
       // multiple values separated by backslashes.  Join these.
       try {
-      	return StringUtils.join(de.getStrings(o.getSpecificCharacterSet(), false), '\\');
+        return StringUtils.join(de.getStrings(o.getSpecificCharacterSet(), false), '\\');
       } catch (UnsupportedOperationException e) {
-      	throw new ConversionFailureException(tag, o.getBytes(tag), "conversion failed for " +
-      			TagUtils.toString(tag) + " VR " + vr, e);
+        throw new ConversionFailureException(tag, o.getBytes(tag), "conversion failed for " +
+            TagUtils.toString(tag) + " VR " + vr, e);
       }
     }
   }
