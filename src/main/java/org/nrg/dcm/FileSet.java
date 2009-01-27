@@ -739,10 +739,7 @@ public final class FileSet {
       }
     }
 
-    if (assignments.isEmpty()) {
-      logger.warn("no cache assignments for " + attrs + " on " + file);
-      return;
-    }
+    if (assignments.isEmpty()) return;
 
     DicomUtils.join(sb, assignments, ", ");
     sb.append(" WHERE path='").append(path).append("'");
