@@ -793,7 +793,6 @@ public final class FileSet {
       }
     }
     if (mytags.isEmpty()) {
-      logger.debug("cache already complete for " + tags);
       return;
     }
 
