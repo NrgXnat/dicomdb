@@ -48,4 +48,12 @@ public final class Utils {
     
     public final Iterator<V> iterator() { return map().iterator(); }
   }
+  
+  static public abstract class Filter<E> extends Mapper<E,E> {
+    public Filter(final Iterator<E> ei) { super(ei); }
+    public Filter(final Collection<E> es) { super(es); }
+    public Filter(final E...es) { super(es); }
+    
+    protected final E of(final E e) { return e; }
+  }
 }

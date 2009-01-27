@@ -22,11 +22,12 @@ import org.nrg.dcm.DirectoryRecord;
 
 import org.nrg.attr.ConversionFailureException;
 
+import org.apache.log4j.Logger;
 import org.dcm4che2.data.Tag;
 
 public class FileSetTest {
   // These parameters are all dependent on a specific fileset I use for testing.
-  final static private File dir = new File("../test-data/dicom/sample1");
+  final static private File dir = new File(System.getProperty("sample.data.dir"));
   final static private int numImageFiles = 528;
   final static private int numSequences = 2;
   final static private int numSeries = 3;
@@ -48,6 +49,7 @@ public class FileSetTest {
   static {
     org.apache.log4j.BasicConfigurator.configure();
     org.apache.log4j.Logger.getLogger("org.dcm4che2").setLevel(org.apache.log4j.Level.WARN);
+    org.apache.log4j.Logger.getLogger("org.nrg.dcm").setLevel(org.apache.log4j.Level.TRACE);
     try {
       dds = new FileSet(dir);
     } catch (IOException e) {
@@ -66,6 +68,8 @@ public class FileSetTest {
       throw new RuntimeException("fail failed?");
     }
   }
+
+  private final Logger logger = Logger.getLogger(FileSetTest.class);
 
   @Test
   public final void testEquals() {
@@ -96,54 +100,54 @@ public class FileSetTest {
   }
 
   static public class Patient extends DirectoryRecord {
-  	private static Set<Patient> all = new HashSet<Patient>();
-  	private static int count = 0;
-  	public Patient(final DirectoryRecord upper, final Map<Integer,String> vals) {
-  		super(DirectoryRecord.Template.PATIENT, upper, vals);
-  		if (all.add(this))
-  			count++;
-  	}
-  	public static int getCount() { return count; }
+    private static Set<Patient> all = new HashSet<Patient>();
+    private static int count = 0;
+    public Patient(final DirectoryRecord upper, final Map<Integer,String> vals) {
+      super(DirectoryRecord.Template.PATIENT, upper, vals);
+      if (all.add(this))
+        count++;
+    }
+    public static int getCount() { return count; }
   }
-  
+
   static public class Study extends DirectoryRecord {
-  	private static Set<Study> all = new HashSet<Study>();
-  	private static int count = 0;
-  	public Study(final DirectoryRecord upper, final Map<Integer,String> vals) {
-  		super(DirectoryRecord.Template.STUDY, upper, vals);
-  		if (all.add(this))
-  			count++;
-  	}
-  	public static int getCount() { return count; }
+    private static Set<Study> all = new HashSet<Study>();
+    private static int count = 0;
+    public Study(final DirectoryRecord upper, final Map<Integer,String> vals) {
+      super(DirectoryRecord.Template.STUDY, upper, vals);
+      if (all.add(this))
+        count++;
+    }
+    public static int getCount() { return count; }
   }
-  
+
   static public class Series extends DirectoryRecord {
-  	private static Set<Series> all = new HashSet<Series>();
-  	private static int count = 0;
-  	public Series(final DirectoryRecord upper, final Map<Integer,String> vals) {
-  		super(DirectoryRecord.Template.SERIES, upper, vals);
-  		if (all.add(this))
-  			count++;
-  	}
-  	public static int getCount() { return count; }
+    private static Set<Series> all = new HashSet<Series>();
+    private static int count = 0;
+    public Series(final DirectoryRecord upper, final Map<Integer,String> vals) {
+      super(DirectoryRecord.Template.SERIES, upper, vals);
+      if (all.add(this))
+        count++;
+    }
+    public static int getCount() { return count; }
   }
-  
+
   static public class Instance extends DirectoryRecord {
-  	private static Set<Instance> all = new HashSet<Instance>();
-  	private static int count = 0;
-  	public Instance(final DirectoryRecord upper, final Map<Integer,String> vals) {
-  		super(DirectoryRecord.Template.INSTANCE, upper, vals);
-  		if (all.add(this))
-  			count++;
-  	}
-  	public static int getCount() { return count; }
-  	public File getFile() { return new File(getValue(Tag.ReferencedFileID)); }
-  	@Override
-  	public String toString() {
-  		return super.toString() + " : " + getFile().getPath();
-  	}
+    private static Set<Instance> all = new HashSet<Instance>();
+    private static int count = 0;
+    public Instance(final DirectoryRecord upper, final Map<Integer,String> vals) {
+      super(DirectoryRecord.Template.INSTANCE, upper, vals);
+      if (all.add(this))
+        count++;
+    }
+    public static int getCount() { return count; }
+    public File getFile() { return new File(getValue(Tag.ReferencedFileID)); }
+    @Override
+    public String toString() {
+      return super.toString() + " : " + getFile().getPath();
+    }
   }
-  
+
 
   @Test
   public final void testFileSetWithRecordConstructors() {
@@ -158,14 +162,14 @@ public class FileSetTest {
 
     DirectoryRecord.Factory factory = new DirectoryRecord.Factory() {
       public DirectoryRecord newInstance(DirectoryRecord.Type type, DirectoryRecord upper, final Map<Integer,String> vals) {
-	if (type == DirectoryRecord.Type.INSTANCE) return new Instance(upper, vals);
-	if (type == DirectoryRecord.Type.SERIES) return new Series(upper, vals);
-	if (type == DirectoryRecord.Type.STUDY) return new Study(upper, vals);
-	if (type == DirectoryRecord.Type.PATIENT) return new Patient(upper, vals);
-	throw new IllegalArgumentException("invalid DirectoryRecord type");
+        if (type == DirectoryRecord.Type.INSTANCE) return new Instance(upper, vals);
+        if (type == DirectoryRecord.Type.SERIES) return new Series(upper, vals);
+        if (type == DirectoryRecord.Type.STUDY) return new Study(upper, vals);
+        if (type == DirectoryRecord.Type.PATIENT) return new Patient(upper, vals);
+        throw new IllegalArgumentException("invalid DirectoryRecord type");
       }
       public Collection<Integer> getSelectionKeys(DirectoryRecord.Type type) {
-	return DirectoryRecord.getDefaultFactory().getSelectionKeys(type);
+        return DirectoryRecord.getDefaultFactory().getSelectionKeys(type);
       }
     };
 
@@ -220,10 +224,13 @@ public class FileSetTest {
 
   @Test
   public final void testGetFilesForValues() {
+    logger.trace("entering testGetFilesForValues()");
     try {
       if (dds != null) dds.dispose();
       dds = new FileSet(dir);	// make sure we have clean cache
-      Map<Integer,String> attrValues = new HashMap<Integer,String>();
+      assertEquals(numImageFiles, dds.size());
+
+      final Map<Integer,String> attrValues = new HashMap<Integer,String>();
 
       Set<File> files = dds.getFilesForValues(attrValues);
       assertEquals(numImageFiles, files.size());
@@ -245,12 +252,12 @@ public class FileSetTest {
       dds.getUniqueValues(Tag.SeriesNumber);
       files = dds.getFilesForValues(attrValues);
       assertEquals(numInASequenceSeries, files.size());
-    }
-    catch (IOException e) {
+    } catch (IOException e) {
       fail(e.getMessage());			
-    }
-    catch (ConversionFailureException e) {
+    } catch (ConversionFailureException e) {
       fail(e.getMessage());
+    } finally {
+      logger.trace("exiting testGetFilesForValues()");
     }
   }
 
@@ -327,9 +334,9 @@ public class FileSetTest {
     for (Map<Integer,String> comb : combs) {
       assertEquals(1, comb.size());	// we only asked for one value
       try {
-	filesCount += dds.getFilesForValues(comb).size();
+        filesCount += dds.getFilesForValues(comb).size();
       } catch (Exception e) {
-	fail(e.getMessage());
+        fail(e.getMessage());
       }
     }
     assertEquals(numImageFiles, filesCount);
@@ -399,14 +406,14 @@ public class FileSetTest {
       result = dds.getUniqueValuesFromFiles(files, tags);
       assertEquals(2, result.size());
       for (int tag : result.keySet())
-	assertEquals(1, result.get(tag).size());
+        assertEquals(1, result.get(tag).size());
 
       files.add(file2);
       files.add(file3);
       result = dds.getUniqueValuesFromFiles(files, tags);
       assertEquals(2, result.size());
       for (int tag : result.keySet())
-	assertEquals(3, result.get(tag).size());
+        assertEquals(3, result.get(tag).size());
 
       tags.clear();
       tags.add(Tag.SeriesInstanceUID);
@@ -415,7 +422,7 @@ public class FileSetTest {
       result = dds.getUniqueValuesFromFiles(files, tags);
       assertEquals(3, result.size());
       for (int tag : result.keySet())
-	assertEquals(1, result.get(tag).size());
+        assertEquals(1, result.get(tag).size());
     } catch (ConversionFailureException e) {
       fail(e.getMessage());
     } catch (IOException e) {

@@ -29,7 +29,7 @@ import org.junit.Test;
 
 @SuppressWarnings("unchecked")
 public class AttrAdapterTest {
-  final static File fsdir = new File("../test-data/dicom/Powers_19515");
+  final static private File fsdir = new File(System.getProperty("test.data.dir"));
   final static String[] filenames = {"02061134/03751309", "02061134/03751335", "02061134/03751322"};  
   final static FileSet fs;
   static {

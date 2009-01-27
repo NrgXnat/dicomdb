@@ -20,8 +20,11 @@ import org.nrg.attr.ConversionFailureException;
 
 public class DataSetAttrsTest {
   // These parameters are all dependent on one specific dataset I use for testing.
-  final private File file = new File("../test-data/dicom/Powers_19515/02061134/03751911");
-  final private File headless = new File("../test-data/dicom/Powers_19515/headless/03751309");
+  final private File dir = new File(System.getProperty("test.data.dir"));
+  final private File dataDir = new File(dir, "02061134");
+  final private File headlessDir = new File(dir, "headless");
+  final private File file = new File(dataDir, "03751911");
+  final private File headless = new File(headlessDir, "03751309");
 
   final private String sequenceName = "*tfl3d1_ns";
 
