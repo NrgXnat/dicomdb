@@ -37,11 +37,11 @@ import org.nrg.attr.ConversionFailureException;
  *
  */
 public final class DataSetAttrs implements Iterable<Integer> {
+  private final static String GZIP_SUFFIX = ".gz";
+
   private final DicomObject o;
   private final int maxTag;
   private final SortedSet<Integer> tagSet;
-
-  private final static String GZIP_SUFFIX = ".gz";
 
   /**
    * @param file DICOM file from which attributes are to be read
@@ -93,7 +93,7 @@ public final class DataSetAttrs implements Iterable<Integer> {
         final DicomInputStream in = new DicomInputStream(bin);
         try {
           if (maxTag > 0) {
-            in.setHandler(new StopTagInputHandler(maxTag));
+            in.setHandler(new StopTagInputHandler(maxTag + 1));
           }
           final DicomObject o = in.readDicomObject();
           if (o.contains(Tag.FileMetaInformationVersion)) {
@@ -112,8 +112,7 @@ public final class DataSetAttrs implements Iterable<Integer> {
             return o;
           } else {
             throw new IOException(file.getPath()
-                + " is not a valid DICOM object:"
-                + " no SOP class UID");
+                + " is not a valid DICOM object: no SOP class UID");
           }
         } catch (IOException e) {
           throw e;
@@ -205,9 +204,10 @@ public final class DataSetAttrs implements Iterable<Integer> {
    * @throws ConversionFailureException
    */
   String get(final int tag) throws ConversionFailureException {	
-    if (tag > maxTag)
+    if (tag > maxTag) {
       throw new IndexOutOfBoundsException("Cannot retrieve tag " + TagUtils.toString(tag)
           + " from object with maximum tag " + TagUtils.toString(maxTag));
+    }
     return convert(o, tag);
   }
 
