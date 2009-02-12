@@ -69,8 +69,6 @@ public class FileSetTest {
     }
   }
 
-  private final Logger logger = Logger.getLogger(FileSetTest.class);
-
   @Test
   public final void testEquals() {
     assertTrue(dds.equals(dds));
@@ -224,7 +222,6 @@ public class FileSetTest {
 
   @Test
   public final void testGetFilesForValues() {
-    logger.trace("entering testGetFilesForValues()");
     try {
       if (dds != null) dds.dispose();
       dds = new FileSet(dir);	// make sure we have clean cache
@@ -256,8 +253,6 @@ public class FileSetTest {
       fail(e.getMessage());			
     } catch (ConversionFailureException e) {
       fail(e.getMessage());
-    } finally {
-      logger.trace("exiting testGetFilesForValues()");
     }
   }
 

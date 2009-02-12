@@ -697,7 +697,6 @@ public final class FileSet {
           try {
             final StringBuilder alter = new StringBuilder("ALTER TABLE ");
             alter.append(tableName).append(" ADD COLUMN ").append(tagToCol.get(tag)).append(" VARCHAR");
-            logger.trace("SQL: " + alter.toString());
             s.execute(alter.toString());
             for (SQLWarning warning = s.getWarnings(); warning != null; warning = warning.getNextWarning()) {
               logger.warn(warning);
@@ -881,7 +880,6 @@ public final class FileSet {
       }
     }.map(),
     " AND ");
-    logger.trace("SQL: " + sb.toString());
 
     try {
       final Statement s = db.createStatement();
@@ -891,7 +889,6 @@ public final class FileSet {
           final Set<File> files = new LinkedHashSet<File>();
           while (rs.next()) {
             final String path = rs.getString(1);
-            logger.trace("Path: " + path);
             if (rs.wasNull()) throw new IOException("NULL path value in cache");
             assert path != null;
             files.add(new File(path));
@@ -982,7 +979,6 @@ public final class FileSet {
     try {
       final Statement s = db.createStatement();
       try {
-        logger.trace("SQL: " + sb.toString());
         final ResultSet rs = s.executeQuery(sb.toString());
         try {
           while (rs.next()) {
@@ -1216,7 +1212,6 @@ public final class FileSet {
     try {
       final Statement s = db.createStatement();
       try {
-        logger.trace("SQL: " + sb.toString());
         final ResultSet rs = s.executeQuery(sb.toString());
         try {
           if (rs.next()) {
