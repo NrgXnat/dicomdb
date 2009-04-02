@@ -22,7 +22,6 @@ import org.nrg.dcm.DirectoryRecord;
 
 import org.nrg.attr.ConversionFailureException;
 
-import org.apache.log4j.Logger;
 import org.dcm4che2.data.Tag;
 
 public class FileSetTest {
