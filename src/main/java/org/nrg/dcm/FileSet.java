@@ -1,6 +1,5 @@
 /**
- * $Id: FileSet.java,v 1.23 2008/04/29 22:24:10 karchie Exp $
- * Copyright (c) 2006 Washington University
+ * Copyright (c) 2006-2009 Washington University
  */
 package org.nrg.dcm;
 
@@ -241,6 +240,29 @@ public final class FileSet {
 
 
   /**
+   * Remove the given Files from this fileset.
+   * @param fs File records to be removed from the fileset
+   * @return number of file records removed
+   */
+  public int remove(final File...fs) {
+	  int nRemoved = 0;
+	  for (final File f : fs) {
+		  try {
+			  final File cf = f.getCanonicalFile();
+			  qPathDeleteRow.setString(1, cf.getPath());
+			  nRemoved += qPathDeleteRow.executeUpdate();
+			  imageFiles.remove(cf);
+		  } catch (SQLException e) {
+			  logger.error("Unable to remove " + f + " from file set", e);
+		  } catch (IOException e) {
+			  logger.error("Unable to remove " + f + " from file set", e);
+		  }
+	  }
+	  return nRemoved;
+  }
+  
+  
+  /**
    * Remove the referenced files for the given directory records from this fileset.
    * @param rs Collection of directory records to be removed
    * @return Files removed from the fileset
@@ -262,7 +284,7 @@ public final class FileSet {
         imageFiles.remove(file);
         removed.add(file);
       } catch (SQLException e) {
-        logger.error("Unable to remove " + file.getPath() + " from file set: " + e.getMessage());
+        logger.error("Unable to remove " + file.getPath() + " from file set", e);
       }
     }
 
