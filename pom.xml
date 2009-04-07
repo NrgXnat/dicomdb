@@ -18,7 +18,7 @@
   <packaging>jar</packaging>
   <version>1.1</version>
   <name>DicomDB</name>
-  <url>http://maven.apache.org</url>
+  <url>http://nrg.wustl.edu</url>
   <dependencies>
     <dependency>
       <groupId>junit</groupId>
