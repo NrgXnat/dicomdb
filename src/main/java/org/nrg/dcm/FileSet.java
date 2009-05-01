@@ -428,7 +428,7 @@ public final class FileSet {
   throws SQLException {
     final Statement s = db.createStatement();
     try {
-      final ResultSet rs = s.executeQuery("SELECT UNIQUE (sop_class_uid, transfer_syntax_uid) FROM " + tableName);
+      final ResultSet rs = s.executeQuery("SELECT DISTINCT sop_class_uid, transfer_syntax_uid FROM " + tableName);
       try {
         return extractTransferCapabilities(role, rs);
       } finally {
@@ -442,7 +442,7 @@ public final class FileSet {
   
   public TransferCapability[] getTransferCapabilities(final String role, final Collection<File> files)
   throws SQLException {
-    final StringBuilder sb = new StringBuilder("SELECT UNIQUE (sop_class_uid, transfer_syntax_uid) FROM ");
+    final StringBuilder sb = new StringBuilder("SELECT DISTINCT sop_class_uid, transfer_syntax_uid FROM ");
     sb.append(tableName).append(" WHERE path IN ('");
     DicomUtils.join(sb, files, "','");
     sb.append("')");
