@@ -6,6 +6,7 @@ package org.nrg.dcm;
 
 import java.io.File;
 import java.io.IOException;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
@@ -19,8 +20,6 @@ import org.nrg.dcm.TestAttrDef;
 import org.nrg.attr.ExtAttrValue;
 import org.nrg.dcm.FileSet;
 import org.nrg.dcm.AttrAdapter;
-
-import org.nrg.attr.NoUniqueValueException;
 
 import static org.junit.Assert.*;
 
@@ -38,10 +37,13 @@ public class AttrAdapterTest {
     } catch (IOException e) {
       fail("Unable to create FileSet: " + e.getMessage());
       throw new RuntimeException("fail failed?");
+    } catch (SQLException e) {
+      fail("Unable to create FileSet: " + e.getMessage());
+      throw new RuntimeException("fail failed?");
     }
-    if (fs == null)
+    if (fs == null) {
       fail("Unable to create FileSet");
-
+    }
   }
 
   @Test
@@ -77,8 +79,8 @@ public class AttrAdapterTest {
     aa.add(new TestAttrDef.Abstract("date-and-time", Tag.StudyDate, Tag.StudyTime) {
       @Override
       public String convertText(Map<Integer,String> attrs) {
-	String dt = attrs.get(Tag.StudyDate) + " at " + attrs.get(Tag.StudyTime);
-	return dt;
+        String dt = attrs.get(Tag.StudyDate) + " at " + attrs.get(Tag.StudyTime);
+        return dt;
       }
     });
     aa.add(new TestAttrDef.Text("just-date", Tag.StudyDate));
@@ -88,8 +90,8 @@ public class AttrAdapterTest {
     aa.add(new TestAttrDef.Abstract("date-and-time", Tag.StudyDate, Tag.StudyTime) {
       @Override
       public String convertText(Map<Integer,String> attrs) {
-	String dt = attrs.get(Tag.StudyDate) + " at " + attrs.get(Tag.StudyTime);
-	return dt;
+        String dt = attrs.get(Tag.StudyDate) + " at " + attrs.get(Tag.StudyTime);
+        return dt;
       }
     });
     aa.add(new TestAttrDef.Text("just-date", Tag.StudyDate));
@@ -99,8 +101,8 @@ public class AttrAdapterTest {
     aa.add(new TestAttrDef.Abstract("date-and-time", Tag.StudyDate, Tag.StudyTime) {
       @Override
       public String convertText(Map<Integer,String> attrs) {
-	String dt = attrs.get(Tag.StudyDate) + " at " + attrs.get(Tag.StudyTime);
-	return dt;
+        String dt = attrs.get(Tag.StudyDate) + " at " + attrs.get(Tag.StudyTime);
+        return dt;
       }
     });
     aa.add(new TestAttrDef.Text("just-date", Tag.StudyDate));
@@ -112,8 +114,8 @@ public class AttrAdapterTest {
     aa.add(new TestAttrDef.Abstract("date-and-time", Tag.StudyDate, Tag.StudyTime) {
       @Override
       public String convertText(Map<Integer,String> attrs) {
-	String dt = attrs.get(Tag.StudyDate) + " at " + attrs.get(Tag.StudyTime);
-	return dt;
+        String dt = attrs.get(Tag.StudyDate) + " at " + attrs.get(Tag.StudyTime);
+        return dt;
       }
     });
     aa.add(new TestAttrDef.Text("just-date", Tag.StudyDate));
@@ -126,8 +128,8 @@ public class AttrAdapterTest {
     aa.add(new TestAttrDef.Abstract("date-and-time", Tag.StudyDate, Tag.StudyTime) {
       @Override
       public String convertText(Map<Integer,String> attrs) {
-	String dt = attrs.get(Tag.StudyDate) + " at " + attrs.get(Tag.StudyTime);
-	return dt;
+        String dt = attrs.get(Tag.StudyDate) + " at " + attrs.get(Tag.StudyTime);
+        return dt;
       }
     });
     aa.add(new TestAttrDef.Text("just-date", Tag.StudyDate));
@@ -139,8 +141,8 @@ public class AttrAdapterTest {
     aa.add(new TestAttrDef.Abstract("date-and-time", Tag.StudyDate, Tag.StudyTime) {
       @Override
       public String convertText(Map<Integer,String> attrs) {
-	String dt = attrs.get(Tag.StudyDate) + " at " + attrs.get(Tag.StudyTime);
-	return dt;
+        String dt = attrs.get(Tag.StudyDate) + " at " + attrs.get(Tag.StudyTime);
+        return dt;
       }
     });
     aa.add(new TestAttrDef.Text("just-date", Tag.StudyDate));
@@ -151,8 +153,8 @@ public class AttrAdapterTest {
     aa.add(new TestAttrDef.Abstract("date-and-time", Tag.StudyDate, Tag.StudyTime) {
       @Override
       public String convertText(Map<Integer,String> attrs) {
-	String dt = attrs.get(Tag.StudyDate) + " at " + attrs.get(Tag.StudyTime);
-	return dt;
+        String dt = attrs.get(Tag.StudyDate) + " at " + attrs.get(Tag.StudyTime);
+        return dt;
       }
     });
     aa.add(new TestAttrDef.Text("just-date", Tag.StudyDate));
@@ -164,8 +166,8 @@ public class AttrAdapterTest {
     aa.add(new TestAttrDef.Abstract("date-and-time", Tag.StudyDate, Tag.StudyTime) {
       @Override
       public String convertText(Map<Integer,String> attrs) {
-	String dt = attrs.get(Tag.StudyDate) + " at " + attrs.get(Tag.StudyTime);
-	return dt;
+        String dt = attrs.get(Tag.StudyDate) + " at " + attrs.get(Tag.StudyTime);
+        return dt;
       }
     });
     aa.add(new TestAttrDef.Text("just-date", Tag.StudyDate));
@@ -179,8 +181,8 @@ public class AttrAdapterTest {
     aa.add(new TestAttrDef.Abstract("voxelRes", Tag.PixelSpacing, Tag.SliceThickness) {
       @Override
       public String convertText(Map<Integer,String> attrs) {
-	String vrxy = attrs.get(Tag.PixelSpacing).replaceAll("\\\\", ", ");
-	return vrxy + ", " + attrs.get(Tag.SliceThickness);
+        String vrxy = attrs.get(Tag.PixelSpacing).replaceAll("\\\\", ", ");
+        return vrxy + ", " + attrs.get(Tag.SliceThickness);
       }
     });
     aa.add(new TestAttrDef.Empty("empty"));
@@ -208,8 +210,8 @@ public class AttrAdapterTest {
     aa.add(new TestAttrDef.Abstract("date-and-time", Tag.StudyDate,Tag.StudyTime) {
       @Override
       public String convertText(Map<Integer,String> attrs) {
-	String dt = attrs.get(Tag.StudyDate) + " at " + attrs.get(Tag.StudyTime);
-	return dt;
+        String dt = attrs.get(Tag.StudyDate) + " at " + attrs.get(Tag.StudyTime);
+        return dt;
       }
     });
     aa.add(new TestAttrDef.Empty("empty"));
@@ -231,7 +233,7 @@ public class AttrAdapterTest {
   }
 
   @Test
-  public final void testGetValuesForFiles() {
+  public final void testGetValuesForFiles() throws Exception {
     final AttrDefSet s = new AttrDefSet();
     s.add("scanner", Tag.StationName);
     s.add("operator", Tag.OperatorName);
@@ -249,17 +251,8 @@ public class AttrAdapterTest {
       return;
     }
 
-    Map<File, List<ExtAttrValue>> vals = null;
-    try {
-      vals = aa.getValuesForFiles(onefile);
-    } catch (NoUniqueValueException e) {
-      fail(e.getMessage());
-    } catch (ConversionFailureException e) {
-      fail(e.getMessage());
-    } catch (IOException e) {
-      fail(e.getMessage());
-    }
-    assert vals != null;
+    Map<File, List<ExtAttrValue>> vals = aa.getValuesForFiles(onefile);
+    assertNotNull(vals);
 
     assertEquals(1, vals.size());
     assertTrue(vals.containsKey(onefile));
@@ -271,22 +264,13 @@ public class AttrAdapterTest {
     File[] files = new File[filenames.length];
     for (int i = 0; i < files.length; i++)
       try {
-	files[i] = new File(fsdir, filenames[i]).getCanonicalFile();
+        files[i] = new File(fsdir, filenames[i]).getCanonicalFile();
       } catch (IOException e) {
-	fail("Unable to get canonical file: " + e.getMessage());
+        fail("Unable to get canonical file: " + e.getMessage());
       }
 
-      vals = null;
-      try {
-	vals = aa.getValuesForFiles(files);
-      } catch (NoUniqueValueException e) {
-	fail(e.getMessage());
-      } catch (ConversionFailureException e) {
-	fail(e.getMessage());
-      } catch (IOException e) {
-	fail(e.getMessage());
-      }
-      assert vals != null;
+      vals = aa.getValuesForFiles(files);
+      assertNotNull(vals);
       assertEquals(3, vals.size());
   }
 

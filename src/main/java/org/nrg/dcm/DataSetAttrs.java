@@ -196,6 +196,15 @@ public final class DataSetAttrs implements Iterable<Integer> {
     }
   }
 
+
+  public String getString(final int tag) {
+    return o.getString(tag);
+  }
+  
+  public String getString(final int tag, final String defaultValue) {
+    return o.contains(tag) ? o.getString(tag) : defaultValue;
+  }
+  
   /**
    * Retrieves the value of the indicated attribute from this data set. Performs
    * conversions for a few selected types: VR TM -> xs:time, VR DA -> xs:date
@@ -203,7 +212,7 @@ public final class DataSetAttrs implements Iterable<Integer> {
    * @return attribute value
    * @throws ConversionFailureException
    */
-  String get(final int tag) throws ConversionFailureException {	
+  public String get(final int tag) throws ConversionFailureException {	
     if (tag > maxTag) {
       throw new IndexOutOfBoundsException("Cannot retrieve tag " + TagUtils.toString(tag)
           + " from object with maximum tag " + TagUtils.toString(maxTag));

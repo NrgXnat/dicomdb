@@ -6,14 +6,17 @@ package org.nrg.dcm;
 import java.io.File;
 import java.io.IOException;
 import java.lang.RuntimeException;
-import java.lang.TypeNotPresentException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.LinkedList;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.Set;
 import java.util.LinkedHashSet;
@@ -41,12 +44,11 @@ import org.dcm4che2.util.StringUtils;
 import org.nrg.attr.ConversionFailureException;
 import org.nrg.dcm.DicomUtils;
 
+
 /**
  * Finds DICOM files in a directory and manages access to attribute values
  * held in those files.
  * @author Kevin A. Archie <karchie@npg.wustl.edu>
- * @version $Revision: 1.23 $
- *
  */
 public final class FileSet {
   private static final String DICOMDIR = "DICOMDIR";
@@ -59,17 +61,16 @@ public final class FileSet {
   // String format used to construct column names from tags
   private static final String COLUMN_FORMAT = "t%1$08x";
 
-  private final Collection<File> imageFiles = new LinkedHashSet<File>();
   private final DirectoryRecord.Factory factory;
   private final Set<DirectoryRecord> patients;
-  private final TreeSet<Integer> recordTags;
+  private final SortedSet<Integer> recordTags;
 
   private final static Logger logger = Logger.getLogger(FileSet.class);
 
   private final Connection db;
   private final File dbf;
   private static final String tableName = "Attributes";
-  private static final List<File> dbFiles = new LinkedList<File>();
+  private static final List<File> dbFiles = new ArrayList<File>();
   private final String CREATE_TABLE_OPTION = "table";
 
 
@@ -81,10 +82,10 @@ public final class FileSet {
 
   private final Map<Integer,String> tagToCol = new TreeMap<Integer,String>();
 
-  private final Map<String,Set<String>> transferCapabilities = new HashMap<String,Set<String>>();
-
   private final Set<File> roots = new LinkedHashSet<File>();
 
+  private final PreparedStatement qCount;
+  private final PreparedStatement qGetAllPaths;
   private final PreparedStatement qPathTestRow;
   private final PreparedStatement qPathAddRow;
   private final PreparedStatement qPathDeleteRow;
@@ -93,15 +94,21 @@ public final class FileSet {
   /**
    * Create a FileSet without building an explicit representation of directory entries
    */
-  public FileSet(final File[] files) throws IOException { this(files, null, null, null); }
+  public FileSet(final File[] files) throws IOException,SQLException {
+    this(files, null, null, null);
+  }
 
-  public FileSet(final File file) throws IOException { this(new File[]{file}, null, null, null); }
+  public FileSet(final File file) throws IOException,SQLException {
+    this(new File[]{file}, null, null, null);
+  }
 
-  public FileSet(final File[] files, final Map<String,String> options) throws IOException {
+  public FileSet(final File[] files, final Map<String,String> options)
+  throws IOException,SQLException {
     this(files, options, null, null);
   }
 
-  public FileSet(final File file, final Map<String,String> options) throws IOException {
+  public FileSet(final File file, final Map<String,String> options)
+  throws IOException,SQLException {
     this(new File[]{file}, options, null, null);
   }
 
@@ -110,40 +117,40 @@ public final class FileSet {
    */
   public FileSet(final File[] files, final Map<String,String> options,
       final boolean buildRecords, final ProgressMonitorI pn)
-  throws IOException {
+  throws IOException,SQLException {
     this(files, options, buildRecords ? DirectoryRecord.getDefaultFactory() : null, pn);
   }
 
   public FileSet(final File file, final Map<String,String> options,
       final boolean buildRecords, final ProgressMonitorI pn)
-  throws IOException {
+  throws IOException,SQLException {
     this(new File[]{file}, options, buildRecords, pn);
   }
 
   public FileSet(final File[] files, final boolean buildRecords, final ProgressMonitorI pn)
-  throws IOException {
+  throws IOException,SQLException {
     this(files, null, buildRecords, pn);
   }
 
   public FileSet(final File file, final boolean buildRecords, final ProgressMonitorI pn)
-  throws IOException {
+  throws IOException,SQLException {
     this(new File[]{file}, null, buildRecords, pn);
   }
 
   public FileSet(final File file, final boolean buildRecords)
-  throws IOException {
+  throws IOException,SQLException {
     this(new File[]{file}, null, buildRecords, null);
   }
 
   public FileSet(final File file, final Map<String,String> options,
       final DirectoryRecord.Factory recordFactory, final ProgressMonitorI pn)
-  throws IOException {
+  throws IOException,SQLException {
     this(new File[]{file}, options, recordFactory, pn);
   }
 
   public FileSet(final File file, final Map<String,String> options,
       final DirectoryRecord.Factory recordFactory)
-  throws IOException {
+  throws IOException,SQLException {
     this(new File[]{file}, options, recordFactory, null);
   }
 
@@ -157,7 +164,7 @@ public final class FileSet {
    */
   public FileSet(final File[] files, Map<String,String> options,
       final DirectoryRecord.Factory recordFactory, final ProgressMonitorI pn)
-  throws IOException {
+  throws IOException,SQLException {
     factory = recordFactory;
 
     recordTags = new TreeSet<Integer>();        // findDataFiles() needs this to be non-null
@@ -173,12 +180,9 @@ public final class FileSet {
       }
     }
 
-    if (options == null)
+    if (options == null) {
       options = new HashMap<String,String>();        // needs to be non-null
-
-    // findDataFiles() must come after DirectoryRecord factory configuration
-    findDataFiles(files, pn);
-    if (pn != null) pn.close();
+    }
 
     final StringBuilder createTable = new StringBuilder("CREATE ");
     if (options.containsKey(CREATE_TABLE_OPTION)) {
@@ -188,7 +192,7 @@ public final class FileSet {
     }
     createTable.append("TABLE ");
     createTable.append(tableName);
-    createTable.append(" ( path VARCHAR PRIMARY KEY );");
+    createTable.append(" ( path VARCHAR PRIMARY KEY, sop_class_uid VARCHAR, transfer_syntax_uid VARCHAR );");
 
     //  don't need this file, but we use the name
     dbf = File.createTempFile(DBPREFIX, DBSUFFIX);
@@ -208,36 +212,79 @@ public final class FileSet {
 
     try {
       Class.forName("org.hsqldb.jdbcDriver");
-      db = DriverManager.getConnection(sb.toString(), user, password);
-
-      final Statement statement = db.createStatement();
-      statement.execute(createTable.toString());
-      statement.close();
-
-      qPathTestRow = db.prepareStatement("SELECT path FROM " + tableName + " WHERE path=?");
-      qPathAddRow = db.prepareStatement("INSERT INTO " + tableName + " ( path ) VALUES ( ? )");
-      qPathDeleteRow = db.prepareStatement("DELETE FROM " + tableName + " WHERE path=?");
-
-      for (final String suffix : new String[]{".properties", ".script", ".data", ".backup", ".log", ".lck"}) {
-        File f = new File(dbf.getPath() + suffix);
-        dbFiles.add(f);
-        f.deleteOnExit();
-      }
-      dbf.delete(); // now we're done with the seed temp file
-    } catch (SQLException e) {
-      throw new IOException("error configuring hsqldb: " + e.getMessage());
     } catch (ClassNotFoundException e) {
-      throw new TypeNotPresentException("Unable to load hsqldb driver", e);
+      throw new RuntimeException(e);
+    }
+    db = DriverManager.getConnection(sb.toString(), user, password);
+
+    final Statement statement = db.createStatement();
+    statement.execute(createTable.toString());
+    statement.close();
+
+    qCount = db.prepareStatement("SELECT COUNT(*) FROM " + tableName);
+    qGetAllPaths = db.prepareStatement("SELECT path FROM " + tableName);
+
+    qPathTestRow = db.prepareStatement("SELECT path FROM " + tableName + " WHERE path=?");
+    qPathAddRow = db.prepareStatement("INSERT INTO " + tableName + " ( path, sop_class_uid, transfer_syntax_uid ) VALUES ( ?, ?, ? )");
+    qPathDeleteRow = db.prepareStatement("DELETE FROM " + tableName + " WHERE path=?");
+
+    for (final String suffix : new String[]{".properties", ".script", ".data", ".backup", ".log", ".lck"}) {
+      File f = new File(dbf.getPath() + suffix);
+      dbFiles.add(f);
+      f.deleteOnExit();
+    }
+    dbf.delete(); // now we're done with the seed temp file
+
+    // findDataFiles() must come after DirectoryRecord factory configuration
+    findDataFiles(files, pn);
+    if (pn != null) {
+      pn.close();
     }
   }
 
+  /*
+   * (non-Javadoc)
+   * @see java.lang.Object#equals(java.lang.Object)
+   */
+  public boolean equals(final Object o) {
+    try {
+      return o instanceof FileSet && getDataFiles().equals(((FileSet)o).getDataFiles());
+    } catch (SQLException e) {
+      return this == o;
+    }
+  }
+  
+  /*
+   * (non-Javadoc)
+   * @see java.lang.Object#hashCode()
+   */
+  public int hashCode() {
+    try {
+      return getDataFiles().hashCode();
+    } catch (SQLException e) {
+      throw new RuntimeException(e);
+    }
+  }
 
-  public void add(final File[] files, final ProgressMonitorI pn) throws IOException {
+  public void add(final File[] files, final ProgressMonitorI pn)
+  throws IOException,SQLException {
     findDataFiles(files, pn);
   }
 
-  public void add(final File[] files) throws IOException { add(files, null); }
+  public void add(final File[] files)
+  throws IOException,SQLException {
+    add(files, null);
+  }
 
+
+  private boolean contains(final File f) throws SQLException {
+    final ResultSet rs = qPathTestRow.executeQuery();
+    try {
+      return rs.next();
+    } finally {
+      rs.close();
+    }
+  }
 
   /**
    * Remove the given Files from this fileset.
@@ -245,23 +292,22 @@ public final class FileSet {
    * @return number of file records removed
    */
   public int remove(final File...fs) {
-	  int nRemoved = 0;
-	  for (final File f : fs) {
-		  try {
-			  final File cf = f.getCanonicalFile();
-			  qPathDeleteRow.setString(1, cf.getPath());
-			  nRemoved += qPathDeleteRow.executeUpdate();
-			  imageFiles.remove(cf);
-		  } catch (SQLException e) {
-			  logger.error("Unable to remove " + f + " from file set", e);
-		  } catch (IOException e) {
-			  logger.error("Unable to remove " + f + " from file set", e);
-		  }
-	  }
-	  return nRemoved;
+    int nRemoved = 0;
+    for (final File f : fs) {
+      try {
+        final File cf = f.getCanonicalFile();
+        qPathDeleteRow.setString(1, cf.getPath());
+        nRemoved += qPathDeleteRow.executeUpdate();
+      } catch (SQLException e) {
+        logger.error("Unable to remove " + f + " from file set", e);
+      } catch (IOException e) {
+        logger.error("Unable to remove " + f + " from file set", e);
+      }
+    }
+    return nRemoved;
   }
-  
-  
+
+
   /**
    * Remove the referenced files for the given directory records from this fileset.
    * @param rs Collection of directory records to be removed
@@ -281,7 +327,6 @@ public final class FileSet {
         qPathDeleteRow.setString(1, pathname);
         final int updated = qPathDeleteRow.executeUpdate();
         assert 1 == updated;
-        imageFiles.remove(file);
         removed.add(file);
       } catch (SQLException e) {
         logger.error("Unable to remove " + file.getPath() + " from file set", e);
@@ -304,18 +349,9 @@ public final class FileSet {
     } catch (SQLException e) {
       logger.error("Could not close database: " + e.getMessage());
     }
-    for (final File f : dbFiles) f.delete();  // these should be deleted at exit, but we can do it now
-  }
-
-
-  @Override
-  public boolean equals(final Object fs) {
-    return (fs instanceof FileSet && imageFiles.equals(((FileSet)fs).imageFiles));
-  };
-
-  @Override
-  public int hashCode() {
-    return imageFiles.hashCode();
+    for (final File f : dbFiles) {
+      f.delete();  // these should be deleted at exit, but we can do it now
+    }
   }
 
 
@@ -348,22 +384,39 @@ public final class FileSet {
    * to the FileSet constructor.
    */
   public Set<DirectoryRecord> getPatientDirRecords() {
-    return patients == null ? null : new LinkedHashSet<DirectoryRecord>(patients);
+    return patients == null ? null : Collections.unmodifiableSet(patients);
   }
 
 
   /**
    * @return Set of all data files in this file set
    */
-  public Set<File> getDataFiles() {
-    return new LinkedHashSet<File>(imageFiles);
+  public Set<File> getDataFiles() throws SQLException {
+    final ResultSet rs = qGetAllPaths.executeQuery();
+    try {
+      final Set<File> files = new LinkedHashSet<File>();
+      while (rs.next()) {
+        files.add(new File(rs.getString(1)));
+      }
+      return files;
+    } finally {
+      rs.close();
+    }
   }
 
 
   /**
    * @return Number of data files in this file set
    */
-  public int size() { return imageFiles.size(); }
+  public int size() throws SQLException {
+    final ResultSet rs = qCount.executeQuery();
+    try {
+      rs.next();
+      return rs.getInt(1);
+    } finally {
+      rs.close();
+    }
+  }
 
 
   /**
@@ -371,13 +424,28 @@ public final class FileSet {
    * @param role Role of the caller in the transfer (TransferCapability.SCU or .SCP)
    * @return array of TransferCapability 
    */
-  public TransferCapability[] getTransferCapabilities(final String role) {
-    final TransferCapability[] tcs = new TransferCapability[transferCapabilities.size()];
-    int i = 0;
-    for (Map.Entry<String,Set<String>> e : transferCapabilities.entrySet()) {
-      tcs[i++] = new TransferCapability(e.getKey(), e.getValue().toArray(new String[0]), role);
+  public TransferCapability[] getTransferCapabilities(final String role)
+  throws SQLException {
+    final Map<String,Set<String>> tcmap = new LinkedHashMap<String,Set<String>>();
+    final Statement s = db.createStatement();
+    try {
+      final ResultSet rs = s.executeQuery("SELECT UNIQUE (sop_class_uid, transfer_syntax_uid) from " + tableName);
+      while (rs.next()) {
+        final String scuid = rs.getString(1);
+        if (!tcmap.containsKey(scuid)) {
+          tcmap.put(scuid, new LinkedHashSet<String>());
+        }
+        tcmap.get(scuid).add(rs.getString(2));
+      }
+    } finally {
+      s.close();
     }
-    return tcs;
+
+    final List<TransferCapability> tcs = new ArrayList<TransferCapability>();
+    for (Map.Entry<String,Set<String>> e : tcmap.entrySet()) {
+      tcs.add(new TransferCapability(e.getKey(), e.getValue().toArray(new String[0]), role));
+    }
+    return tcs.toArray(new TransferCapability[0]);
   }
 
 
@@ -386,7 +454,7 @@ public final class FileSet {
    * as containing this file set, plus the parent directories of all explicitly specified files 
    */
   public Set<File> getRoots() {
-    return new LinkedHashSet<File>(roots);
+    return Collections.unmodifiableSet(roots);
   }
 
   /**
@@ -395,7 +463,7 @@ public final class FileSet {
   private synchronized Collection<File> readFileSetRecords(final File dir, final DicomDirReader dcd,
       final DicomObject fsRecord, final DirectoryRecord upper)
       throws IOException {
-    final List<File> files = new LinkedList<File>();
+    final List<File> files = new ArrayList<File>();
 
     for (DicomObject r = fsRecord; r != null; r = dcd.findNextSiblingRecord(r)) try {
       DirectoryRecord rec = null;
@@ -415,14 +483,6 @@ public final class FileSet {
           path = file.getPath();
           if (DirectoryRecord.Type.INSTANCE.equals(type)) {
             files.add(file);
-            final String cuid = r.getString(Tag.ReferencedSOPClassUIDInFile);
-            final String tsuid = r.getString(Tag.ReferencedTransferSyntaxUIDInFile);
-            if (cuid != null && tsuid != null) {
-              if (!transferCapabilities.containsKey(cuid))
-                transferCapabilities.put(cuid, new HashSet<String>());
-              transferCapabilities.get(cuid).add(tsuid);
-              imageFiles.add(file);	// that's all the info we need for this file.
-            }
           }
         }
       }
@@ -446,8 +506,9 @@ public final class FileSet {
       }
 
       final DicomObject c = dcd.findFirstChildRecord(r);
-      if (c != null)
+      if (c != null) {
         files.addAll(readFileSetRecords(dir, dcd, c, rec));
+      }
     } catch (IOException e) {	// IOException is bad news for our ability to continue
       throw e;
     } catch (Exception e) {	// Other exceptions are troubling but not necessarily disasters
@@ -458,6 +519,7 @@ public final class FileSet {
     return files;
   }
 
+
   /**
    * Walks the given files to find DICOM files.
    * If a directory contains a DICOMDIR, we stop descending that way
@@ -465,7 +527,8 @@ public final class FileSet {
    * @param dir root directory for search
    * @throws IOException
    */
-  private synchronized void findDataFiles(final File[] infiles, final ProgressMonitorI pn) throws IOException {
+  private synchronized void findDataFiles(final File[] infiles, final ProgressMonitorI pn)
+  throws IOException,SQLException {
     final Set<File> directories = new LinkedHashSet<File>();
     final List<File> files = new LinkedList<File>();
     int progress = 0;
@@ -560,8 +623,10 @@ public final class FileSet {
       assert file.getPath().equals(file.getCanonicalPath());	// we add only canonical paths
 
       // Don't read a file more than once.
-      if (imageFiles.contains(file)) {
-        if (pn != null) pn.setProgress(++progress);
+      if (contains(file)) {
+        if (pn != null) {
+          pn.setProgress(++progress);
+        }
         continue;
       }
 
@@ -574,18 +639,12 @@ public final class FileSet {
         continue;   // not a DICOM object; move on to next file
       }
 
-      // Extract information about required transfer capabilities
-      try {
-        final String cuid = attrs.get(Tag.SOPClassUID);
-        final String tsuid = attrs.get(Tag.TransferSyntaxUID);
-        if (!transferCapabilities.containsKey(cuid))
-          transferCapabilities.put(cuid, new HashSet<String>());
-        transferCapabilities.get(cuid).add(tsuid == null ? DEFAULT_TS_UID : tsuid);
-      } catch (ConversionFailureException e) {
-        logger.warn("attribute conversion failed: " + e.getMessage());
-      }
-
-      imageFiles.add(file);
+      // Add this file to the db
+      qPathAddRow.setString(1, file.getPath());
+      qPathAddRow.setString(2, attrs.getString(Tag.SOPClassUID));
+      qPathAddRow.setString(3, attrs.getString(Tag.TransferSyntaxUID, DEFAULT_TS_UID));
+      final int updated = qPathAddRow.executeUpdate();
+      assert 1 == updated;
 
       if (factory != null) {
         // build a Patient record; if a match already exists, use that instead.
@@ -654,9 +713,9 @@ public final class FileSet {
           rs.next();
           final int count = rs.getInt(1);
 
-          assert count <= imageFiles.size()
-          : "too many cache entries: found " + count + ", expected <= " + imageFiles.size();
-          return count == imageFiles.size();
+          final int size = size();
+          assert count <= size : "too many cache entries: found " + count + ", expected <= " + size;
+          return count == size;
         } finally {
           rs.close();
         }
@@ -703,7 +762,7 @@ public final class FileSet {
 
 
   private void cacheAttrs(final File file, final DataSetAttrs attrs)
-  throws ConversionFailureException {
+  throws ConversionFailureException,SQLException {
     final String path = file.getPath();
     try {
       assert path.equals(file.getCanonicalPath());
@@ -711,40 +770,22 @@ public final class FileSet {
       throw new RuntimeException(e);
     }
 
-    try {
-      for (final int tag : attrs) {
-        if (!tagToCol.containsKey(tag)) {      // no column for this attribute; add one.
-          tagToCol.put(tag, String.format(COLUMN_FORMAT, tag));
-          final Statement s = db.createStatement();
-          try {
-            final StringBuilder alter = new StringBuilder("ALTER TABLE ");
-            alter.append(tableName).append(" ADD COLUMN ").append(tagToCol.get(tag)).append(" VARCHAR");
-            s.execute(alter.toString());
-            for (SQLWarning warning = s.getWarnings(); warning != null; warning = warning.getNextWarning()) {
-              logger.warn(warning);
-            }
-          } finally {
-            s.close();
+    for (final int tag : attrs) {
+      if (!tagToCol.containsKey(tag)) {      // no column for this attribute; add one.
+        tagToCol.put(tag, String.format(COLUMN_FORMAT, tag));
+        final Statement s = db.createStatement();
+        try {
+          final StringBuilder alter = new StringBuilder("ALTER TABLE ");
+          alter.append(tableName).append(" ADD COLUMN ").append(tagToCol.get(tag)).append(" VARCHAR");
+          s.execute(alter.toString());
+          for (SQLWarning warning = s.getWarnings(); warning != null; warning = warning.getNextWarning()) {
+            logger.warn(warning);
           }
+        } finally {
+          s.close();
         }
       }
-
-      qPathTestRow.setString(1, path);
-      final ResultSet rs = qPathTestRow.executeQuery();
-      try {
-        if (!rs.next()) { // if no match, we'll insert a new row
-          qPathAddRow.setString(1, path);
-          final int updated = qPathAddRow.executeUpdate();
-          assert 1 == updated;
-        }
-      } finally {
-        rs.close();
-      }
-    } catch (SQLException e) {
-      logger.error("SQL error adding row: " + e.getMessage());
-      return;
     }
-
 
     final StringBuilder sb = new StringBuilder("UPDATE ");
     sb.append(tableName).append(" SET ");
@@ -760,36 +801,31 @@ public final class FileSet {
       }
     }
 
-    if (assignments.isEmpty()) return;
+    if (assignments.isEmpty()) { return; }
 
     DicomUtils.join(sb, assignments, ", ");
     sb.append(" WHERE path='").append(path).append("'");
 
+    final Statement s = db.createStatement();
     try {
-      final Statement s = db.createStatement();
-      try {
-        final int updated = s.executeUpdate(sb.toString());
-        assert 1 == updated;
-      } finally {
-        s.close();
-      }
-    } catch (SQLException e) {
-      logger.error("SQL error updating row: " + e.getMessage());
-      return;
+      final int updated = s.executeUpdate(sb.toString());
+      assert 1 == updated;
+    } finally {
+      s.close();
     }
   }
 
 
   private void cache(final File file, final Collection<Integer> tags)
-  throws IOException,ConversionFailureException {
+  throws IOException,ConversionFailureException,SQLException {
     // make a local, sorted copy of uncached tags
     final Collection<Integer> uncached = new TreeSet<Integer>(new Utils.Filter<Integer>(tags) {
       protected boolean filter(Integer i) { return !isCacheComplete(file, i); }
     }.map());
 
-    if (uncached.isEmpty()) return;
-    
-    cacheAttrs(file, new DataSetAttrs(file, tags));
+    if (!uncached.isEmpty()) {
+      cacheAttrs(file, new DataSetAttrs(file, tags));
+    }
   }
 
   /**
@@ -800,10 +836,11 @@ public final class FileSet {
    * @throws ConversionFailureException
    */
   public void fillCache(final Collection<Integer> tags, final ProgressMonitorI pn)
-  throws IOException,ConversionFailureException {
+  throws IOException,ConversionFailureException,SQLException {
+    final Set<File> files = getDataFiles();
     if (pn != null) {
       pn.setMinimum(0);
-      pn.setMaximum(imageFiles.size());
+      pn.setMaximum(files.size());
       pn.setProgress(0);
     }
 
@@ -819,26 +856,32 @@ public final class FileSet {
 
     // Now load the needed attributes
     int progress = 0;
-    for (final File file : imageFiles) {
+    for (final File file : files) {
       cache(file, mytags);
       if (pn != null) {
-        if (pn.isCanceled()) return;
+        if (pn.isCanceled()) {
+          return;
+        }
         pn.setProgress(++progress);
       }
     }
-    if (pn != null) pn.close();
+    if (pn != null) {
+      pn.close();
+    }
   }
 
-  
+
   public void fillCache(Collection<Integer> tags)
-  throws IOException,ConversionFailureException {
+  throws IOException,ConversionFailureException,SQLException {
     fillCache(tags, null);
   }
 
 
   public void cache(final File file, final int minTag, final int maxTag)
-  throws IOException,ConversionFailureException {
-    if (isCacheComplete(file, minTag, maxTag)) return;
+  throws IOException,ConversionFailureException,SQLException {
+    if (isCacheComplete(file, minTag, maxTag)) {
+      return;
+    }
     cacheAttrs(file, new DataSetAttrs(file, maxTag));
     declareCacheComplete(file, minTag, maxTag);
   }
@@ -851,8 +894,10 @@ public final class FileSet {
    */
   public void fillCache(Collection<File> files,
       final int minTag, final int maxTag, final ProgressMonitorI pn)
-  throws IOException,ConversionFailureException {
-    if (files == null) files = imageFiles;
+  throws IOException,ConversionFailureException,SQLException {
+    if (files == null) {
+      files = getDataFiles();
+    }
 
     if (pn != null) {
       pn.setMinimum(0);
@@ -864,7 +909,9 @@ public final class FileSet {
     for (final File file : files) {
       cache(file, minTag, maxTag);
       if (pn != null) {
-        if (pn.isCanceled()) return;
+        if (pn.isCanceled()) {
+          return;
+        }
         pn.setProgress(++progress);
       }
     }
@@ -872,7 +919,7 @@ public final class FileSet {
   }
 
   public void fillCache(Collection<File> files, final int minTag, final int maxTag)
-  throws IOException,ConversionFailureException {
+  throws IOException,ConversionFailureException,SQLException {
     fillCache(files, minTag, maxTag, null);
   }
 
@@ -884,9 +931,9 @@ public final class FileSet {
    * @throws IOException
    */
   public Set<File> getFilesForValues(final Map<Integer,String> values)
-  throws IOException,ConversionFailureException {
+  throws IOException,ConversionFailureException,SQLException {
     if (values.isEmpty()) {       // special case: no constraints means all files
-      return new LinkedHashSet<File>(imageFiles);
+      return getDataFiles();
     }
 
     // First load all the requested attributes
@@ -903,28 +950,23 @@ public final class FileSet {
     }.map(),
     " AND ");
 
+    final Statement s = db.createStatement();
     try {
-      final Statement s = db.createStatement();
+      final ResultSet rs = s.executeQuery(sb.toString());
       try {
-        final ResultSet rs = s.executeQuery(sb.toString());
-        try {
-          final Set<File> files = new LinkedHashSet<File>();
-          while (rs.next()) {
-            final String path = rs.getString(1);
-            if (rs.wasNull()) throw new IOException("NULL path value in cache");
-            assert path != null;
-            files.add(new File(path));
-          }
-          return files;
-        } finally {
-          rs.close();
+        final Set<File> files = new LinkedHashSet<File>();
+        while (rs.next()) {
+          final String path = rs.getString(1);
+          if (rs.wasNull()) throw new IOException("NULL path value in cache");
+          assert path != null;
+          files.add(new File(path));
         }
+        return files;
       } finally {
-        s.close();
+        rs.close();
       }
-    } catch (SQLException e) {
-      logger.error("SQL error getting filenames: " + e.getMessage());
-      throw new RuntimeException(e);    // TODO: handle this better
+    } finally {
+      s.close();
     }
   }
 
@@ -935,7 +977,7 @@ public final class FileSet {
    * @return A Set of tag->value Maps, each Map describing one combination.
    */
   public Set<Map<Integer,String>> getUniqueCombinations(final Collection<Integer> tags)
-  throws IOException,ConversionFailureException {
+  throws IOException,ConversionFailureException,SQLException {
     return getUniqueCombinationsGivenValues(new HashMap<Integer,String>(), tags);
   }
 
@@ -945,7 +987,7 @@ public final class FileSet {
    * @throws ConversionFailureException
    */
   public Set<Map<Integer,String>> getUniqueCombinations(final Integer... tags)
-  throws IOException,ConversionFailureException {
+  throws IOException,ConversionFailureException,SQLException {
     return getUniqueCombinationsGivenValues(new HashMap<Integer,String>(),
         Arrays.asList(tags));
   }
@@ -962,7 +1004,7 @@ public final class FileSet {
    */
   public Set<Map<Integer,String>> getUniqueCombinationsGivenValues(
       final Map<Integer,String> given, final Collection<Integer> requested)
-      throws IOException,ConversionFailureException {
+      throws IOException,ConversionFailureException,SQLException {
     if (requested.isEmpty())
       return new HashSet<Map<Integer,String>>();
 
@@ -998,29 +1040,26 @@ public final class FileSet {
     }
 
     final Set<Map<Integer, String>> combs = new HashSet<Map<Integer,String>>();
+    final Statement s = db.createStatement();
     try {
-      final Statement s = db.createStatement();
+      final ResultSet rs = s.executeQuery(sb.toString());
       try {
-        final ResultSet rs = s.executeQuery(sb.toString());
-        try {
-          while (rs.next()) {
-            final Map<Integer,String> vals = new HashMap<Integer,String>();
-            int i = 1;
-            for (final int tag : tags) {
-              final String val = rs.getString(i++);
-              if (val != null)
-                vals.put(tag,val);
+        while (rs.next()) {
+          final Map<Integer,String> vals = new HashMap<Integer,String>();
+          int i = 1;
+          for (final int tag : tags) {
+            final String val = rs.getString(i++);
+            if (val != null) {
+              vals.put(tag,val);
             }
-            combs.add(vals);
           }
-        } finally {
-          rs.close();
+          combs.add(vals);
         }
       } finally {
-        s.close();
+        rs.close();
       }
-    } catch (SQLException e) {
-      throw new IOException("error accessing hsqldb: " + e.getMessage());       // TODO: better error handling
+    } finally {
+      s.close();
     }
 
     return combs;
@@ -1034,7 +1073,7 @@ public final class FileSet {
    * @throws IOException
    */
   public Set<String> getUniqueValues(final int tag)
-  throws IOException,ConversionFailureException {
+  throws IOException,ConversionFailureException,SQLException {
     return getUniqueValues(Arrays.asList(tag)).get(tag);
   }
 
@@ -1048,7 +1087,7 @@ public final class FileSet {
    * @throws IOException
    */
   public Map<Integer,Set<String>> getUniqueValues(final Collection<Integer> tags)
-  throws IOException,ConversionFailureException {
+  throws IOException,ConversionFailureException,SQLException {
     final Map<Integer,Set<String>> values = new HashMap<Integer,Set<String>>();
 
     // First load all the requested attributes
@@ -1086,7 +1125,7 @@ public final class FileSet {
    * @throws ConversionFailureException
    */
   public Map<Integer,Set<String>> getUniqueValues(final Integer... tags)
-  throws IOException,ConversionFailureException {
+  throws IOException,ConversionFailureException,SQLException {
     return getUniqueValues(Arrays.asList(tags));
   }
 
@@ -1103,7 +1142,7 @@ public final class FileSet {
   private Map<Integer,Set<String>>
   getUniqueValuesFromFiles(final Set<File> files, final Collection<Integer> requested,
       final boolean cacheKnownComplete)
-      throws IOException,ConversionFailureException {
+      throws IOException,ConversionFailureException,SQLException {
     final Map<Integer,Set<String>> vals = new HashMap<Integer,Set<String>>();
 
     for (final int tag : requested) {
@@ -1115,7 +1154,7 @@ public final class FileSet {
     }
 
     // make a sorted local copy to ensure iteration order and to get min and max
-    final TreeSet<Integer> tags = new TreeSet<Integer>(requested);
+    final SortedSet<Integer> tags = new TreeSet<Integer>(requested);
     if (!cacheKnownComplete) {
       fillCache(files, tags.first(), tags.last());
     }
@@ -1129,28 +1168,24 @@ public final class FileSet {
     ", ");
     sb.append(" FROM ").append(tableName);
 
+    final Statement s = db.createStatement();
     try {
-      final Statement s = db.createStatement();
+      final ResultSet rs = s.executeQuery(sb.toString());
       try {
-        final ResultSet rs = s.executeQuery(sb.toString());
-        try {
-          while (rs.next()) {
-            final File file = new File(rs.getString(1));
-            if (files.contains(file)) {
-              int i = 2;
-              for (final int tag : tags) {
-                vals.get(tag).add(rs.getString(i++));
-              }
+        while (rs.next()) {
+          final File file = new File(rs.getString(1));
+          if (files.contains(file)) {
+            int i = 2;
+            for (final int tag : tags) {
+              vals.get(tag).add(rs.getString(i++));
             }
           }
-        } finally {
-          rs.close();
         }
       } finally {
-        s.close();
+        rs.close();
       }
-    } catch (SQLException e) {
-      throw new IOException("error accessing hsqldb: " + e.getMessage());       // TODO: better error handling
+    } finally {
+      s.close();
     }
 
     return vals;
@@ -1167,7 +1202,7 @@ public final class FileSet {
    */
   public Map<Integer,Set<String>>
   getUniqueValuesFromFiles(final Set<File> files, final Collection<Integer> tags)
-  throws IOException,ConversionFailureException {
+  throws IOException,ConversionFailureException,SQLException {
     return getUniqueValuesFromFiles(files, tags, false);
   }
 
@@ -1182,7 +1217,7 @@ public final class FileSet {
    */
   public Map<Integer,Set<String>>
   getUniqueValuesGivenValues(final Map<Integer,String> given, final Set<Integer> tags)
-  throws IOException,ConversionFailureException {
+  throws IOException,ConversionFailureException,SQLException {
     // All the given are presumably already cached.
     // (apparently I'm not ready to assert this yet)
     final Set<Integer> allTags = new HashSet<Integer>(tags);
@@ -1205,7 +1240,7 @@ public final class FileSet {
    */
   public Map<Integer,String>
   getValuesFromFile(final File file, final int minTag, final int maxTag)
-  throws IOException,ConversionFailureException {
+  throws IOException,ConversionFailureException,SQLException {
     final Map<Integer,String> vals = new HashMap<Integer,String>();
 
     cache(file, minTag, maxTag);
@@ -1275,7 +1310,7 @@ public final class FileSet {
   public Map<Integer,Set<String>>
   getUniqueValuesFromFiles(final Set<File> files, final int minTag, final int maxTag,
       final ProgressMonitorI pn)
-      throws IOException,ConversionFailureException {
+      throws IOException,ConversionFailureException,SQLException {
     int progress = 0;
     if (pn != null) {
       pn.setMinimum(0);
@@ -1303,7 +1338,7 @@ public final class FileSet {
 
   public Map<Integer,Set<String>>
   getUniqueValuesFromFiles(final Set<File> files, final int minTag, final int maxTag)
-  throws IOException,ConversionFailureException {
+  throws IOException,ConversionFailureException,SQLException {
     fillCache(files, minTag, maxTag, null);
     return getUniqueValuesFromFiles(files, minTag, maxTag, null);
   }

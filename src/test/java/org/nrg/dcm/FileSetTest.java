@@ -6,6 +6,7 @@ package org.nrg.dcm;
 
 import java.io.File;
 import java.io.IOException;
+import java.sql.SQLException;
 import java.util.Collection;
 import java.util.Map;
 import java.util.HashMap;
@@ -54,6 +55,9 @@ public class FileSetTest {
     } catch (IOException e) {
       fail("unable to load FileSet " + dir + " : " + e.getMessage());
       throw new RuntimeException("fail failed?");
+    } catch (SQLException e) {
+      fail("unable to load FileSet " + dir + " : " + e.getMessage());
+      throw new RuntimeException("fail failed?");
     }
     if (dds == null)
       fail("unable to load FileSet " + dir);
@@ -78,6 +82,9 @@ public class FileSetTest {
     } catch (IOException e) {
       fail(e.getMessage());
       return;
+    } catch (SQLException e) {
+      fail(e.getMessage());
+      return;
     }
     assertTrue(dds.equals(mydds));
     assertTrue(mydds.equals(dds));
@@ -85,15 +92,10 @@ public class FileSetTest {
   }
 
   @Test
-  public final void testFileSet() {
-    try {
-      FileSet mydds = new FileSet(dir);
-      assertNotNull(mydds);
-      mydds.dispose();
-    }
-    catch (IOException e) {
-      fail(e.getMessage());
-    }
+  public final void testFileSet() throws Exception {
+    FileSet mydds = new FileSet(dir);
+    assertNotNull(mydds);
+    mydds.dispose();
   }
 
   static public class Patient extends DirectoryRecord {
@@ -147,15 +149,11 @@ public class FileSetTest {
 
 
   @Test
-  public final void testFileSetWithRecordConstructors() {
-    try {
-      FileSet mydds = new FileSet(dir, null);
-      assertNotNull(mydds);
-      assertNull(mydds.getPatientDirRecords());
-      mydds.dispose();
-    } catch (IOException e) {
-      fail(e.getMessage());
-    }
+  public final void testFileSetWithRecordConstructors() throws Exception {
+    FileSet dds1 = new FileSet(dir, null);
+    assertNotNull(dds1);
+    assertNull(dds1.getPatientDirRecords());
+    dds1.dispose();
 
     DirectoryRecord.Factory factory = new DirectoryRecord.Factory() {
       public DirectoryRecord newInstance(DirectoryRecord.Type type, DirectoryRecord upper, final Map<Integer,String> vals) {
@@ -170,93 +168,82 @@ public class FileSetTest {
       }
     };
 
-    try {
-      FileSet mydds = new FileSet(dir, new HashMap<String,String>(), factory);
-      assertNotNull(mydds);
+    FileSet mydds = new FileSet(dir, new HashMap<String,String>(), factory);
+    assertNotNull(mydds);
 
-      assertEquals(1, Patient.getCount());
-      assertEquals(1, Study.getCount());
-      assertEquals(numSeries, Series.getCount());
-      assertTrue(numImageFiles <= Instance.getCount()); // may be duplicates
+    assertEquals(1, Patient.getCount());
+    assertEquals(1, Study.getCount());
+    assertEquals(numSeries, Series.getCount());
+    assertTrue(numImageFiles <= Instance.getCount()); // may be duplicates
 
-      Set<DirectoryRecord> patients = mydds.getPatientDirRecords();
-      assertEquals(1, patients.size());
-      DirectoryRecord patient = patients.iterator().next();
-      assertNotNull(patient);
-      assertEquals(DirectoryRecord.Type.PATIENT, patient.getType());
-      assertNull(patient.getUpper());
-      assertEquals(1, patient.getLower().size());
+    Set<DirectoryRecord> patients = mydds.getPatientDirRecords();
+    assertEquals(1, patients.size());
+    DirectoryRecord patient = patients.iterator().next();
+    assertNotNull(patient);
+    assertEquals(DirectoryRecord.Type.PATIENT, patient.getType());
+    assertNull(patient.getUpper());
+    assertEquals(1, patient.getLower().size());
 
-      DirectoryRecord study = patient.getLower().iterator().next();
-      assertEquals(DirectoryRecord.Type.STUDY, study.getType());
-      assertTrue(study instanceof Study);
-      assertEquals(patient, study.getUpper());
+    DirectoryRecord study = patient.getLower().iterator().next();
+    assertEquals(DirectoryRecord.Type.STUDY, study.getType());
+    assertTrue(study instanceof Study);
+    assertEquals(patient, study.getUpper());
 
-      DirectoryRecord series = study.getLower().iterator().next();
-      assertEquals(DirectoryRecord.Type.SERIES, series.getType());
-      assertTrue(series instanceof Series);
-      assertEquals(study, series.getUpper());
+    DirectoryRecord series = study.getLower().iterator().next();
+    assertEquals(DirectoryRecord.Type.SERIES, series.getType());
+    assertTrue(series instanceof Series);
+    assertEquals(study, series.getUpper());
 
-      DirectoryRecord instancer = series.getLower().iterator().next();
-      assertTrue(instancer instanceof Instance);
-      Instance instance = (Instance) instancer;
-      assertEquals(DirectoryRecord.Type.INSTANCE, instance.getType());
-      assertEquals(0, instance.getLower().size());
-      assertNotNull(instance.getFile());
-      assertTrue(mydds.getDataFiles().contains(instance.getFile()));
+    DirectoryRecord instancer = series.getLower().iterator().next();
+    assertTrue(instancer instanceof Instance);
+    Instance instance = (Instance) instancer;
+    assertEquals(DirectoryRecord.Type.INSTANCE, instance.getType());
+    assertEquals(0, instance.getLower().size());
+    assertNotNull(instance.getFile());
+    assertTrue(mydds.getDataFiles().contains(instance.getFile()));
 
-      mydds.dispose();
-    } catch (IOException e) {
-      fail(e.getMessage());
-    }
-
+    mydds.dispose();
   }
 
 
   @Test
-  public final void testGetDataFiles() {
+  public final void testGetDataFiles() throws Exception {
     Set<File> files = dds.getDataFiles();
     assertTrue(numImageFiles <= files.size());  // may be duplicates
   }
 
   @Test
-  public final void testGetFilesForValues() {
-    try {
-      if (dds != null) dds.dispose();
-      dds = new FileSet(dir);	// make sure we have clean cache
-      assertTrue(numImageFiles <= dds.size());  // may be duplicates
+  public final void testGetFilesForValues() throws Exception {
+    if (dds != null) dds.dispose();
+    dds = new FileSet(dir);	// make sure we have clean cache
+    assertTrue(numImageFiles <= dds.size());  // may be duplicates
 
-      final Map<Integer,String> attrValues = new HashMap<Integer,String>();
+    final Map<Integer,String> attrValues = new HashMap<Integer,String>();
 
-      Set<File> files = dds.getFilesForValues(attrValues);
-      assertTrue(numImageFiles <= files.size());    // may be duplicates
+    Set<File> files = dds.getFilesForValues(attrValues);
+    assertTrue(numImageFiles <= files.size());    // may be duplicates
 
-      attrValues.put(Tag.SequenceName, aSequenceName);
-      files = dds.getFilesForValues(attrValues);
-      assertTrue(numInASequence <= files.size());   // may be duplicates
+    attrValues.put(Tag.SequenceName, aSequenceName);
+    files = dds.getFilesForValues(attrValues);
+    assertTrue(numInASequence <= files.size());   // may be duplicates
 
-      attrValues.put(Tag.ManufacturerModelName, modelName);
-      files = dds.getFilesForValues(attrValues);
-      assertTrue(numInASequence <= files.size());   // may be duplicates
+    attrValues.put(Tag.ManufacturerModelName, modelName);
+    files = dds.getFilesForValues(attrValues);
+    assertTrue(numInASequence <= files.size());   // may be duplicates
 
-      attrValues.put(Tag.SeriesNumber, aSeriesNumber);
-      files = dds.getFilesForValues(attrValues);
-      assertTrue(numInASequenceSeries <= files.size()); // may be duplicates
+    attrValues.put(Tag.SeriesNumber, aSeriesNumber);
+    files = dds.getFilesForValues(attrValues);
+    assertTrue(numInASequenceSeries <= files.size()); // may be duplicates
 
-      // Now make sure that it works with cached values
-      dds.getUniqueValues(Tag.SequenceName);
-      dds.getUniqueValues(Tag.SeriesNumber);
-      files = dds.getFilesForValues(attrValues);
-      assertTrue(numInASequenceSeries <= files.size());
-    } catch (IOException e) {
-      fail(e.getMessage());			
-    } catch (ConversionFailureException e) {
-      fail(e.getMessage());
-    }
+    // Now make sure that it works with cached values
+    dds.getUniqueValues(Tag.SequenceName);
+    dds.getUniqueValues(Tag.SeriesNumber);
+    files = dds.getFilesForValues(attrValues);
+    assertTrue(numInASequenceSeries <= files.size());
   }
 
   @Test
-  public final void testGetUniqueCombinations() {
+  public final void testGetUniqueCombinations() throws Exception  {
     Set<Integer> tags = new HashSet<Integer>();
     Set<Map<Integer,String>> combs = new HashSet<Map<Integer,String>>();
     try {
@@ -267,23 +254,11 @@ public class FileSetTest {
     }
 
     tags.add(Tag.SequenceName);
-    try {
-      combs = dds.getUniqueCombinations(tags);
-    } catch (IOException e) {
-      fail(e.getMessage());
-    } catch (ConversionFailureException e) {
-      fail(e.getMessage());
-    }
+    combs = dds.getUniqueCombinations(tags);
     assertEquals(numSequences, combs.size());
 
     tags.add(Tag.SeriesNumber);
-    try {
-      combs = dds.getUniqueCombinations(tags);
-    } catch (IOException e) {
-      fail(e.getMessage());
-    } catch (ConversionFailureException e) {
-      fail(e.getMessage());
-    }
+    combs = dds.getUniqueCombinations(tags);
     assertEquals(numSeries, combs.size());
 
     tags.add(Tag.OperatorName);
@@ -298,7 +273,7 @@ public class FileSetTest {
   }
 
   @Test
-  public final void testGetUniqueCombinationsGivenValues() {
+  public final void testGetUniqueCombinationsGivenValues() throws Exception {
     Map<Integer,String> given = new HashMap<Integer,String>();
     Set<Integer> tags = new HashSet<Integer>();
     Set<Map<Integer,String>> combs = new HashSet<Map<Integer,String>>();
@@ -313,13 +288,7 @@ public class FileSetTest {
 
     // empty given, nonempty tags
     tags.add(Tag.SequenceName);
-    try {
-      combs = dds.getUniqueCombinationsGivenValues(given, tags);
-    } catch (IOException e) {
-      fail(e.getMessage());
-    } catch (ConversionFailureException e) {
-      fail(e.getMessage());
-    }
+    combs = dds.getUniqueCombinationsGivenValues(given, tags);
     assertEquals(numSequences, combs.size());
 
     // Adding up the number of files per value over all values should
@@ -341,13 +310,7 @@ public class FileSetTest {
     tags = new HashSet<Integer>();
     tags.add(Tag.SeriesNumber);
 
-    try {
-      combs = dds.getUniqueCombinationsGivenValues(given,tags);
-    } catch (IOException e) {
-      fail(e.getMessage());
-    } catch (ConversionFailureException e) {
-      fail(e.getMessage());
-    }
+    combs = dds.getUniqueCombinationsGivenValues(given,tags);
     assertEquals(numSeriesInASequence, combs.size());
 
     // multiple given, one tag
@@ -382,121 +345,85 @@ public class FileSetTest {
   }
 
   @Test
-  public final void testGetUniqueValuesFromFiles() {
+  public final void testGetUniqueValuesFromFiles() throws Exception {
     Set<File> files = new HashSet<File>();
     Set<Integer> tags = new HashSet<Integer>();
     Map<Integer,Set<String>> result;
 
-    try {
-      result = dds.getUniqueValuesFromFiles(files, tags);
-      assertEquals(0, result.size());
+    result = dds.getUniqueValuesFromFiles(files, tags);
+    assertEquals(0, result.size());
 
-      files.add(file1);
-      result = dds.getUniqueValuesFromFiles(files, tags);
-      assertEquals(0, result.size());
+    files.add(file1);
+    result = dds.getUniqueValuesFromFiles(files, tags);
+    assertEquals(0, result.size());
 
-      tags.add(Tag.InstanceNumber);
-      tags.add(Tag.SOPInstanceUID);
-      result = dds.getUniqueValuesFromFiles(files, tags);
-      assertEquals(2, result.size());
-      for (int tag : result.keySet())
-        assertEquals(1, result.get(tag).size());
+    tags.add(Tag.InstanceNumber);
+    tags.add(Tag.SOPInstanceUID);
+    result = dds.getUniqueValuesFromFiles(files, tags);
+    assertEquals(2, result.size());
+    for (int tag : result.keySet())
+      assertEquals(1, result.get(tag).size());
 
-      files.add(file2);
-      files.add(file3);
-      result = dds.getUniqueValuesFromFiles(files, tags);
-      assertEquals(2, result.size());
-      for (int tag : result.keySet())
-        assertEquals(3, result.get(tag).size());
+    files.add(file2);
+    files.add(file3);
+    result = dds.getUniqueValuesFromFiles(files, tags);
+    assertEquals(2, result.size());
+    for (int tag : result.keySet())
+      assertEquals(3, result.get(tag).size());
 
-      tags.clear();
-      tags.add(Tag.SeriesInstanceUID);
-      tags.add(Tag.SeriesNumber);
-      tags.add(Tag.PatientName);
-      result = dds.getUniqueValuesFromFiles(files, tags);
-      assertEquals(3, result.size());
-      for (int tag : result.keySet())
-        assertEquals(1, result.get(tag).size());
-    } catch (ConversionFailureException e) {
-      fail(e.getMessage());
-    } catch (IOException e) {
-      fail(e.getMessage());
-    }
+    tags.clear();
+    tags.add(Tag.SeriesInstanceUID);
+    tags.add(Tag.SeriesNumber);
+    tags.add(Tag.PatientName);
+    result = dds.getUniqueValuesFromFiles(files, tags);
+    assertEquals(3, result.size());
+    for (int tag : result.keySet())
+      assertEquals(1, result.get(tag).size());
   }
 
 
   @Test
-  public final void testGetUniqueValuesGivenValues() {
+  public final void testGetUniqueValuesGivenValues() throws Exception {
     Map<Integer,String> given = new HashMap<Integer,String>();
     Set<Integer> tags = new HashSet<Integer>();
     Map<Integer,Set<String>> result;
 
-    try {
-      result = dds.getUniqueValuesGivenValues(given,tags);
-      assertEquals(0, result.size());
+    result = dds.getUniqueValuesGivenValues(given,tags);
+    assertEquals(0, result.size());
 
-      tags.add(Tag.SequenceName);
-      result = dds.getUniqueValuesGivenValues(given,tags);
-      assertEquals(1, result.size());
-      assertEquals(numSequences, result.get(Tag.SequenceName).size());
+    tags.add(Tag.SequenceName);
+    result = dds.getUniqueValuesGivenValues(given,tags);
+    assertEquals(1, result.size());
+    assertEquals(numSequences, result.get(Tag.SequenceName).size());
 
-      given.put(Tag.SequenceName, aSequenceName);
-      tags.add(Tag.SeriesNumber);
-      result = dds.getUniqueValuesGivenValues(given,tags);
-      assertEquals(2, result.size());
-      assertEquals(1, result.get(Tag.SequenceName).size());
-      assertEquals(numSeriesInASequence, result.get(Tag.SeriesNumber).size());
+    given.put(Tag.SequenceName, aSequenceName);
+    tags.add(Tag.SeriesNumber);
+    result = dds.getUniqueValuesGivenValues(given,tags);
+    assertEquals(2, result.size());
+    assertEquals(1, result.get(Tag.SequenceName).size());
+    assertEquals(numSeriesInASequence, result.get(Tag.SeriesNumber).size());
 
-      given.put(Tag.SeriesNumber, aSeriesNumber);
-      tags.add(Tag.ImagePositionPatient);
-      result = dds.getUniqueValuesGivenValues(given,tags);
-      assertEquals(3, result.size());
-      assertEquals(numInASequenceSeries, result.get(Tag.ImagePositionPatient).size());
-    } catch (IOException e) {
-      fail(e.getMessage());
-    }
-    catch (ConversionFailureException e) {
-      fail(e.getMessage());
-    }
+    given.put(Tag.SeriesNumber, aSeriesNumber);
+    tags.add(Tag.ImagePositionPatient);
+    result = dds.getUniqueValuesGivenValues(given,tags);
+    assertEquals(3, result.size());
+    assertEquals(numInASequenceSeries, result.get(Tag.ImagePositionPatient).size());
   }
 
   @Test
-  public final void testGetUniqueValuesInt() {
-    Set<String> values = null;
-    try {
-      values = dds.getUniqueValues(Tag.SequenceName);
-    }
-    catch (IOException e) {
-      fail(e.getMessage());
-      return;
-    }
-    catch (ConversionFailureException e) {
-      fail(e.getMessage());
-      return;
-    }
-
+  public final void testGetUniqueValuesInt() throws Exception {
+    Set<String> values = dds.getUniqueValues(Tag.SequenceName);
     assertNotNull(values);
     assertEquals(numSequences, values.size());
   }
 
   @Test
-  public final void testGetUniqueValuesSetOfInteger() {
-    Map<Integer,Set<String>> values = null;
-    try {
-      Set<Integer> tags = new HashSet<Integer>();
-      tags.add(Tag.SOPInstanceUID);
-      tags.add(Tag.ReferringPhysicianName);
-      tags.add(Tag.SeriesNumber);
-      values = dds.getUniqueValues(tags);
-    }
-    catch (IOException e) {
-      fail(e.getMessage());
-      return;
-    }
-    catch (ConversionFailureException e) {
-      fail(e.getMessage());
-      return;
-    }
+  public final void testGetUniqueValuesSetOfInteger() throws Exception {
+    Set<Integer> tags = new HashSet<Integer>();
+    tags.add(Tag.SOPInstanceUID);
+    tags.add(Tag.ReferringPhysicianName);
+    tags.add(Tag.SeriesNumber);
+    Map<Integer,Set<String>> values = dds.getUniqueValues(tags);
 
     assertNotNull(values);
     assertNotNull(values.get(Tag.SOPInstanceUID));
