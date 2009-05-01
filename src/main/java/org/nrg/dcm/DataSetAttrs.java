@@ -1,6 +1,5 @@
 /**
- * $Id: DataSetAttrs.java,v 1.9 2008/01/10 15:19:44 karchie Exp $
- * Copyright (c) 2006,2007 Washington University
+ * Copyright (c) 2006-2009 Washington University
  */
 package org.nrg.dcm;
 
@@ -10,6 +9,7 @@ import java.io.InputStream;
 import java.io.BufferedInputStream;
 import java.io.FileInputStream;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.HashMap;
 import java.util.Map;
@@ -33,7 +33,6 @@ import org.nrg.attr.ConversionFailureException;
 /**
  * Manages reading DICOM files and retrieving attribute values.
  * @author Kevin A. Archie <karchie@npg.wustl.edu>
- * @version $Revision: 1.9 $
  *
  */
 public final class DataSetAttrs implements Iterable<Integer> {
@@ -93,19 +92,13 @@ public final class DataSetAttrs implements Iterable<Integer> {
         final DicomInputStream in = new DicomInputStream(bin);
         try {
           if (maxTag > 0) {
-            in.setHandler(new StopTagInputHandler(maxTag + 1));
+            // Always load the SOP Class UID, at least.
+            in.setHandler(new StopTagInputHandler(1 + Math.max(maxTag, Tag.SOPClassUID)));
           }
           final DicomObject o = in.readDicomObject();
           if (o.contains(Tag.FileMetaInformationVersion)) {
             // looks part 10 compliant; assume it's valid
             return o;
-          } else if (maxTag > 0 && maxTag < Tag.SOPClassUID) {
-            // A non-part-10 compliant file might still be usable; a
-            // good test is to see whether the SOP Class UID is set
-            // (it's required).  If we haven't read that attribute
-            // because the stop tag is too low, try again with a
-            // larger stop tag.
-            return read(file, Tag.SOPClassUID);
           } else if (o.contains(Tag.SOPClassUID)) {
             // non-part-10 compliant file has SOP Class UID set; it's
             // probably okay.
@@ -155,11 +148,11 @@ public final class DataSetAttrs implements Iterable<Integer> {
       public String convert(final DicomObject o, final DicomElement e) {
         final int[] vals = e.getInts(false);
         final StringBuilder sb = new StringBuilder();
-        if (vals.length > 0)
+        if (vals.length > 0) {
           sb.append(TagUtils.toString(vals[0]));
+        }
         for (int i = 1; i < vals.length; i++) {
-          sb.append('\\');
-          sb.append(TagUtils.toString(vals[i]));
+          sb.append('\\').append(TagUtils.toString(vals[i]));
         }
         return sb.toString();
       }
@@ -178,6 +171,13 @@ public final class DataSetAttrs implements Iterable<Integer> {
   }
 
 
+  /**
+   * Extracts a string representation of the given tag from the given DICOM object
+   * @param o DICOM object
+   * @param tag attribute tag
+   * @return string representation of the value, or null if not present in the given object
+   * @throws ConversionFailureException if no string representation is available for the attribute's VR
+   */
   public static String convert(final DicomObject o, final int tag) throws ConversionFailureException {
     final DicomElement de = o.get(tag);
     if (null == de) return null;
@@ -211,7 +211,11 @@ public final class DataSetAttrs implements Iterable<Integer> {
     return convert(o, tag);
   }
 
+  /*
+   * (non-Javadoc)
+   * @see java.lang.Iterable#iterator()
+   */
   public Iterator<Integer> iterator() {
-    return tagSet.iterator();
+    return Collections.unmodifiableCollection(tagSet).iterator();
   }
 }
