@@ -177,7 +177,7 @@ public class FileSetTest {
       assertEquals(1, Patient.getCount());
       assertEquals(1, Study.getCount());
       assertEquals(numSeries, Series.getCount());
-      assertEquals(numImageFiles, Instance.getCount());
+      assertTrue(numImageFiles <= Instance.getCount()); // may be duplicates
 
       Set<DirectoryRecord> patients = mydds.getPatientDirRecords();
       assertEquals(1, patients.size());
@@ -216,7 +216,7 @@ public class FileSetTest {
   @Test
   public final void testGetDataFiles() {
     Set<File> files = dds.getDataFiles();
-    assertEquals(numImageFiles, files.size());
+    assertTrue(numImageFiles <= files.size());  // may be duplicates
   }
 
   @Test
@@ -224,30 +224,30 @@ public class FileSetTest {
     try {
       if (dds != null) dds.dispose();
       dds = new FileSet(dir);	// make sure we have clean cache
-      assertEquals(numImageFiles, dds.size());
+      assertTrue(numImageFiles <= dds.size());  // may be duplicates
 
       final Map<Integer,String> attrValues = new HashMap<Integer,String>();
 
       Set<File> files = dds.getFilesForValues(attrValues);
-      assertEquals(numImageFiles, files.size());
+      assertTrue(numImageFiles <= files.size());    // may be duplicates
 
       attrValues.put(Tag.SequenceName, aSequenceName);
       files = dds.getFilesForValues(attrValues);
-      assertEquals(numInASequence, files.size());
+      assertTrue(numInASequence <= files.size());   // may be duplicates
 
       attrValues.put(Tag.ManufacturerModelName, modelName);
       files = dds.getFilesForValues(attrValues);
-      assertEquals(numInASequence, files.size());
+      assertTrue(numInASequence <= files.size());   // may be duplicates
 
       attrValues.put(Tag.SeriesNumber, aSeriesNumber);
       files = dds.getFilesForValues(attrValues);
-      assertEquals(numInASequenceSeries, files.size());
+      assertTrue(numInASequenceSeries <= files.size()); // may be duplicates
 
       // Now make sure that it works with cached values
       dds.getUniqueValues(Tag.SequenceName);
       dds.getUniqueValues(Tag.SeriesNumber);
       files = dds.getFilesForValues(attrValues);
-      assertEquals(numInASequenceSeries, files.size());
+      assertTrue(numInASequenceSeries <= files.size());
     } catch (IOException e) {
       fail(e.getMessage());			
     } catch (ConversionFailureException e) {
@@ -333,7 +333,7 @@ public class FileSetTest {
         fail(e.getMessage());
       }
     }
-    assertEquals(numImageFiles, filesCount);
+    assertTrue(numImageFiles <= filesCount);    // may be duplicates
 
     // one given, one tag
     given = new HashMap<Integer,String>();

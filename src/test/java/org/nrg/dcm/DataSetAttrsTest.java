@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
 
+import org.apache.log4j.BasicConfigurator;
 import org.dcm4che2.data.BasicDicomObject;
 import org.dcm4che2.data.DicomObject;
 import org.dcm4che2.data.Tag;
@@ -30,6 +31,7 @@ public class DataSetAttrsTest {
 
   @Before
   public void setUp() throws Exception {
+    BasicConfigurator.configure();
   }
 
   @Test
