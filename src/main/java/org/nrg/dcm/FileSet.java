@@ -426,29 +426,59 @@ public final class FileSet {
    */
   public TransferCapability[] getTransferCapabilities(final String role)
   throws SQLException {
-    final Map<String,Set<String>> tcmap = new LinkedHashMap<String,Set<String>>();
     final Statement s = db.createStatement();
     try {
-      final ResultSet rs = s.executeQuery("SELECT UNIQUE (sop_class_uid, transfer_syntax_uid) from " + tableName);
-      while (rs.next()) {
-        final String scuid = rs.getString(1);
-        if (!tcmap.containsKey(scuid)) {
-          tcmap.put(scuid, new LinkedHashSet<String>());
-        }
-        tcmap.get(scuid).add(rs.getString(2));
+      final ResultSet rs = s.executeQuery("SELECT UNIQUE (sop_class_uid, transfer_syntax_uid) FROM " + tableName);
+      try {
+        return extractTransferCapabilities(role, rs);
+      } finally {
+        rs.close();
       }
     } finally {
       s.close();
     }
+  }
+  
+  
+  public TransferCapability[] getTransferCapabilities(final String role, final Collection<File> files)
+  throws SQLException {
+    final StringBuilder sb = new StringBuilder("SELECT UNIQUE (sop_class_uid, transfer_syntax_uid) FROM ");
+    sb.append(tableName).append(" WHERE path IN ('");
+    DicomUtils.join(sb, files, "','");
+    sb.append("')");
 
+    final Statement s = db.createStatement();
+    try {
+      final ResultSet rs = s.executeQuery(sb.toString());
+      try {
+        return extractTransferCapabilities(role, rs);
+      } finally {
+        rs.close();
+      }
+    } finally {
+      s.close();
+    }
+  }
+
+
+  private static TransferCapability[] extractTransferCapabilities(final String role, final ResultSet rs)
+  throws SQLException {
+    final Map<String,Set<String>> tcmap = new LinkedHashMap<String,Set<String>>();
+    while (rs.next()) {
+      final String scuid = rs.getString(1);
+      if (!tcmap.containsKey(scuid)) {
+        tcmap.put(scuid, new LinkedHashSet<String>());
+      }
+      tcmap.get(scuid).add(rs.getString(2));
+    }
     final List<TransferCapability> tcs = new ArrayList<TransferCapability>();
     for (Map.Entry<String,Set<String>> e : tcmap.entrySet()) {
       tcs.add(new TransferCapability(e.getKey(), e.getValue().toArray(new String[0]), role));
     }
     return tcs.toArray(new TransferCapability[0]);
   }
-
-
+  
+  
   /**
    * @return Set of "roots" for this file set, i.e., all directories that were specified
    * as containing this file set, plus the parent directories of all explicitly specified files 
