@@ -253,7 +253,7 @@ public final class FileSet {
       return this == o;
     }
   }
-  
+
   /*
    * (non-Javadoc)
    * @see java.lang.Object#hashCode()
@@ -438,8 +438,8 @@ public final class FileSet {
       s.close();
     }
   }
-  
-  
+
+
   public TransferCapability[] getTransferCapabilities(final String role, final Collection<File> files)
   throws SQLException {
     final StringBuilder sb = new StringBuilder("SELECT DISTINCT sop_class_uid, transfer_syntax_uid FROM ");
@@ -477,8 +477,8 @@ public final class FileSet {
     }
     return tcs.toArray(new TransferCapability[0]);
   }
-  
-  
+
+
   /**
    * @return Set of "roots" for this file set, i.e., all directories that were specified
    * as containing this file set, plus the parent directories of all explicitly specified files 
@@ -791,8 +791,9 @@ public final class FileSet {
   }
 
 
-  private void cacheAttrs(final File file, final DataSetAttrs attrs)
-  throws ConversionFailureException,SQLException {
+  private void cacheAttrs(final File file, final DataSetAttrs attrs,
+      final Map<Integer,ConversionFailureException> failed)
+  throws SQLException {
     final String path = file.getPath();
     try {
       assert path.equals(file.getCanonicalPath());
@@ -822,16 +823,22 @@ public final class FileSet {
 
     final Set<String> assignments = new HashSet<String>();
     for (final int tag : attrs) {
-      String val = attrs.get(tag);
-      if (null != val) {
-        if (0 < maxValueLength && maxValueLength < val.length()) {
-          val = String.format(valueTruncateFormat, val.substring(0, maxValueLength));
+      try {
+        String val = attrs.get(tag);
+        if (null != val) {
+          if (0 < maxValueLength && maxValueLength < val.length()) {
+            val = String.format(valueTruncateFormat, val.substring(0, maxValueLength));
+          }
+          assignments.add(String.format("%1$s='%2$s'", tagToCol.get(tag), StringEscapeUtils.escapeSql(val)));
         }
-        assignments.add(String.format("%1$s='%2$s'", tagToCol.get(tag), StringEscapeUtils.escapeSql(val)));
+      } catch (ConversionFailureException e) {
+        failed.put(tag, e);
       }
     }
 
-    if (assignments.isEmpty()) { return; }
+    if (assignments.isEmpty()) {
+      return;
+    }
 
     DicomUtils.join(sb, assignments, ", ");
     sb.append(" WHERE path='").append(path).append("'");
@@ -846,15 +853,16 @@ public final class FileSet {
   }
 
 
-  private void cache(final File file, final Collection<Integer> tags)
-  throws IOException,ConversionFailureException,SQLException {
+  private void cache(final File file, final Collection<Integer> tags,
+      final Map<Integer,ConversionFailureException> failed)
+  throws IOException,SQLException {
     // make a local, sorted copy of uncached tags
     final Collection<Integer> uncached = new TreeSet<Integer>(new Utils.Filter<Integer>(tags) {
       protected boolean filter(Integer i) { return !isCacheComplete(file, i); }
     }.map());
 
     if (!uncached.isEmpty()) {
-      cacheAttrs(file, new DataSetAttrs(file, tags));
+      cacheAttrs(file, new DataSetAttrs(file, tags), failed);
     }
   }
 
@@ -865,8 +873,10 @@ public final class FileSet {
    * @throws IOException
    * @throws ConversionFailureException
    */
-  public void fillCache(final Collection<Integer> tags, final ProgressMonitorI pn)
-  throws IOException,ConversionFailureException,SQLException {
+  public void fillCache(final Collection<Integer> tags,
+      final Map<Integer,ConversionFailureException> failed,
+      final ProgressMonitorI pn)
+  throws IOException,SQLException {
     final Set<File> files = getDataFiles();
     if (pn != null) {
       pn.setMinimum(0);
@@ -887,8 +897,8 @@ public final class FileSet {
     // Now load the needed attributes
     int progress = 0;
     for (final File file : files) {
-      cache(file, mytags);
-      if (pn != null) {
+      cache(file, mytags, failed);
+      if (null != pn) {
         if (pn.isCanceled()) {
           return;
         }
@@ -901,18 +911,19 @@ public final class FileSet {
   }
 
 
-  public void fillCache(Collection<Integer> tags)
-  throws IOException,ConversionFailureException,SQLException {
-    fillCache(tags, null);
+  public void fillCache(Collection<Integer> tags, final Map<Integer,ConversionFailureException> failed)
+  throws IOException,SQLException {
+    fillCache(tags, failed, null);
   }
 
 
-  public void cache(final File file, final int minTag, final int maxTag)
-  throws IOException,ConversionFailureException,SQLException {
+  public void cache(final File file, final int minTag, final int maxTag,
+      final Map<Integer,ConversionFailureException> failed)
+  throws IOException,SQLException {
     if (isCacheComplete(file, minTag, maxTag)) {
       return;
     }
-    cacheAttrs(file, new DataSetAttrs(file, maxTag));
+    cacheAttrs(file, new DataSetAttrs(file, maxTag), failed);
     declareCacheComplete(file, minTag, maxTag);
   }
 
@@ -923,9 +934,11 @@ public final class FileSet {
    * @param maxTag largest DICOM tag to cache
    */
   public void fillCache(Collection<File> files,
-      final int minTag, final int maxTag, final ProgressMonitorI pn)
-  throws IOException,ConversionFailureException,SQLException {
-    if (files == null) {
+      final int minTag, final int maxTag,
+      final Map<Integer,ConversionFailureException> failed,
+      final ProgressMonitorI pn)
+  throws IOException,SQLException {
+    if (null == files) {
       files = getDataFiles();
     }
 
@@ -937,7 +950,7 @@ public final class FileSet {
 
     int progress = 0;
     for (final File file : files) {
-      cache(file, minTag, maxTag);
+      cache(file, minTag, maxTag, failed);
       if (pn != null) {
         if (pn.isCanceled()) {
           return;
@@ -948,9 +961,10 @@ public final class FileSet {
     if (pn != null) pn.close();
   }
 
-  public void fillCache(Collection<File> files, final int minTag, final int maxTag)
-  throws IOException,ConversionFailureException,SQLException {
-    fillCache(files, minTag, maxTag, null);
+  public void fillCache(Collection<File> files, final int minTag, final int maxTag,
+      final Map<Integer,ConversionFailureException> failed)
+  throws IOException,SQLException {
+    fillCache(files, minTag, maxTag, failed, null);
   }
 
 
@@ -960,14 +974,15 @@ public final class FileSet {
    * @return set of files matching all the given attribute values
    * @throws IOException
    */
-  public Set<File> getFilesForValues(final Map<Integer,String> values)
-  throws IOException,ConversionFailureException,SQLException {
+  public Set<File> getFilesForValues(final Map<Integer,String> values,
+      final Map<Integer,ConversionFailureException> failed)
+      throws IOException,SQLException {
     if (values.isEmpty()) {       // special case: no constraints means all files
       return getDataFiles();
     }
 
     // First load all the requested attributes
-    fillCache(values.keySet());
+    fillCache(values.keySet(), failed);
 
     final StringBuilder sb = new StringBuilder("SELECT path FROM ");
     sb.append(tableName);
@@ -1006,9 +1021,10 @@ public final class FileSet {
    * @param tags tags for the attributes of interest
    * @return A Set of tag->value Maps, each Map describing one combination.
    */
-  public Set<Map<Integer,String>> getUniqueCombinations(final Collection<Integer> tags)
-  throws IOException,ConversionFailureException,SQLException {
-    return getUniqueCombinationsGivenValues(new HashMap<Integer,String>(), tags);
+  public Set<Map<Integer,String>> getUniqueCombinations(final Collection<Integer> tags,
+      final Map<Integer,ConversionFailureException> failed)
+      throws IOException,SQLException {
+    return getUniqueCombinationsGivenValues(new HashMap<Integer,String>(), tags, failed);
   }
 
   /**
@@ -1016,10 +1032,11 @@ public final class FileSet {
    * @throws IOException
    * @throws ConversionFailureException
    */
-  public Set<Map<Integer,String>> getUniqueCombinations(final Integer... tags)
-  throws IOException,ConversionFailureException,SQLException {
+  public Set<Map<Integer,String>> getUniqueCombinations(final Map<Integer,ConversionFailureException> failed,
+      final Integer... tags)
+  throws IOException,SQLException {
     return getUniqueCombinationsGivenValues(new HashMap<Integer,String>(),
-        Arrays.asList(tags));
+        Arrays.asList(tags), failed);
   }
 
 
@@ -1033,16 +1050,18 @@ public final class FileSet {
    * @throws ConversionFailureException
    */
   public Set<Map<Integer,String>> getUniqueCombinationsGivenValues(
-      final Map<Integer,String> given, final Collection<Integer> requested)
-      throws IOException,ConversionFailureException,SQLException {
-    if (requested.isEmpty())
-      return new HashSet<Map<Integer,String>>();
+      final Map<Integer,String> given, final Collection<Integer> requested,
+      final Map<Integer,ConversionFailureException> failed)
+      throws IOException,SQLException {
+    if (requested.isEmpty()) {
+      return Collections.emptySet();
+    }
 
     // All the given are presumably already cached.
     // (apparently I'm not ready to assert this yet)
     final Set<Integer> allTags = new HashSet<Integer>(requested);
     allTags.addAll(given.keySet());
-    fillCache(allTags);
+    fillCache(allTags, failed);
 
     final TreeSet<Integer> tags = new TreeSet<Integer>(requested);
 
@@ -1104,7 +1123,13 @@ public final class FileSet {
    */
   public Set<String> getUniqueValues(final int tag)
   throws IOException,ConversionFailureException,SQLException {
-    return getUniqueValues(Arrays.asList(tag)).get(tag);
+    final Map<Integer,ConversionFailureException> failed = new HashMap<Integer,ConversionFailureException>();
+    final Map<Integer,Set<String>> values = getUniqueValues(Collections.singleton(tag), failed);
+    if (failed.isEmpty()) {
+      return values.get(tag);
+    } else {
+      throw failed.get(tag);
+    }
   }
 
 
@@ -1116,12 +1141,13 @@ public final class FileSet {
    * 			All values for the given attributes in this file set
    * @throws IOException
    */
-  public Map<Integer,Set<String>> getUniqueValues(final Collection<Integer> tags)
-  throws IOException,ConversionFailureException,SQLException {
+  public Map<Integer,Set<String>> getUniqueValues(final Collection<Integer> tags,
+      final Map<Integer,ConversionFailureException> failed)
+      throws IOException,SQLException {
     final Map<Integer,Set<String>> values = new HashMap<Integer,Set<String>>();
 
     // First load all the requested attributes
-    fillCache(tags);
+    fillCache(tags, failed);
 
     try {
       final Statement s = db.createStatement();
@@ -1154,9 +1180,10 @@ public final class FileSet {
    * @throws IOException
    * @throws ConversionFailureException
    */
-  public Map<Integer,Set<String>> getUniqueValues(final Integer... tags)
+  public Map<Integer,Set<String>> getUniqueValues(final Map<Integer,ConversionFailureException> failed,
+      final Integer... tags)
   throws IOException,ConversionFailureException,SQLException {
-    return getUniqueValues(Arrays.asList(tags));
+    return getUniqueValues(Arrays.asList(tags), failed);
   }
 
   /**
@@ -1171,8 +1198,9 @@ public final class FileSet {
    */
   private Map<Integer,Set<String>>
   getUniqueValuesFromFiles(final Set<File> files, final Collection<Integer> requested,
+      final Map<Integer,ConversionFailureException> failed,
       final boolean cacheKnownComplete)
-      throws IOException,ConversionFailureException,SQLException {
+      throws IOException,SQLException {
     final Map<Integer,Set<String>> vals = new HashMap<Integer,Set<String>>();
 
     for (final int tag : requested) {
@@ -1186,7 +1214,7 @@ public final class FileSet {
     // make a sorted local copy to ensure iteration order and to get min and max
     final SortedSet<Integer> tags = new TreeSet<Integer>(requested);
     if (!cacheKnownComplete) {
-      fillCache(files, tags.first(), tags.last());
+      fillCache(files, tags.first(), tags.last(), failed);
     }
 
     final StringBuilder sb = new StringBuilder("SELECT path, ");
@@ -1231,9 +1259,10 @@ public final class FileSet {
    * @throws ConversionFailureException
    */
   public Map<Integer,Set<String>>
-  getUniqueValuesFromFiles(final Set<File> files, final Collection<Integer> tags)
-  throws IOException,ConversionFailureException,SQLException {
-    return getUniqueValuesFromFiles(files, tags, false);
+  getUniqueValuesFromFiles(final Set<File> files, final Collection<Integer> tags,
+      final Map<Integer,ConversionFailureException> failed)
+  throws IOException,SQLException {
+    return getUniqueValuesFromFiles(files, tags, failed, false);
   }
 
 
@@ -1246,15 +1275,16 @@ public final class FileSet {
    * @throws IOException
    */
   public Map<Integer,Set<String>>
-  getUniqueValuesGivenValues(final Map<Integer,String> given, final Set<Integer> tags)
-  throws IOException,ConversionFailureException,SQLException {
+  getUniqueValuesGivenValues(final Map<Integer,String> given, final Set<Integer> tags,
+      final Map<Integer,ConversionFailureException> failed)
+  throws IOException,SQLException {
     // All the given are presumably already cached.
     // (apparently I'm not ready to assert this yet)
     final Set<Integer> allTags = new HashSet<Integer>(tags);
     allTags.addAll(given.keySet());
-    fillCache(allTags);
+    fillCache(allTags, failed);
 
-    return getUniqueValuesFromFiles(getFilesForValues(given), tags, true);
+    return getUniqueValuesFromFiles(getFilesForValues(given, failed), tags, failed, true);
   }
 
 
@@ -1269,11 +1299,12 @@ public final class FileSet {
    * @throws ConversionFailureException
    */
   public Map<Integer,String>
-  getValuesFromFile(final File file, final int minTag, final int maxTag)
-  throws IOException,ConversionFailureException,SQLException {
+  getValuesFromFile(final File file, final int minTag, final int maxTag,
+      final Map<Integer,ConversionFailureException> failed)
+  throws IOException,SQLException {
     final Map<Integer,String> vals = new HashMap<Integer,String>();
 
-    cache(file, minTag, maxTag);
+    cache(file, minTag, maxTag, failed);
 
     // convert the range to an ordered set of tags
     final TreeSet<Integer> tags = new TreeSet<Integer>();
@@ -1339,8 +1370,9 @@ public final class FileSet {
    */
   public Map<Integer,Set<String>>
   getUniqueValuesFromFiles(final Set<File> files, final int minTag, final int maxTag,
+      final Map<Integer,ConversionFailureException> failed,
       final ProgressMonitorI pn)
-      throws IOException,ConversionFailureException,SQLException {
+      throws IOException,SQLException {
     int progress = 0;
     if (pn != null) {
       pn.setMinimum(0);
@@ -1350,7 +1382,7 @@ public final class FileSet {
 
     final Map<Integer,Set<String>> vals = new HashMap<Integer,Set<String>>();
     for (final File file : files) {
-      final Map<Integer,String> fv = getValuesFromFile(file, minTag, maxTag);
+      final Map<Integer,String> fv = getValuesFromFile(file, minTag, maxTag, failed);
       for (Map.Entry<Integer,String> e : fv.entrySet()) {
         final int tag = e.getKey();
         if (!vals.containsKey(tag)) {
@@ -1367,9 +1399,10 @@ public final class FileSet {
 
 
   public Map<Integer,Set<String>>
-  getUniqueValuesFromFiles(final Set<File> files, final int minTag, final int maxTag)
-  throws IOException,ConversionFailureException,SQLException {
-    fillCache(files, minTag, maxTag, null);
-    return getUniqueValuesFromFiles(files, minTag, maxTag, null);
+  getUniqueValuesFromFiles(final Set<File> files, final int minTag, final int maxTag,
+      final Map<Integer,ConversionFailureException> failed)
+      throws IOException,SQLException {
+    fillCache(files, minTag, maxTag, failed, null);
+    return getUniqueValuesFromFiles(files, minTag, maxTag, failed, null);
   }
 }

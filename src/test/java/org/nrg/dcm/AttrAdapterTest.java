@@ -1,6 +1,5 @@
 /**
- * $Id: AttrAdapterTest.java,v 1.8 2007/08/20 19:00:12 karchie Exp $
- * Copyright (c) 2006 Washington University
+ * Copyright (c) 2006-2009 Washington University
  */
 package org.nrg.dcm;
 
@@ -15,6 +14,7 @@ import java.util.Set;
 import org.dcm4che2.data.Tag;
 
 import org.nrg.attr.ConversionFailureException;
+import org.nrg.attr.ExtAttrDef;
 import org.nrg.attr.ExtAttrException;
 import org.nrg.dcm.TestAttrDef;
 import org.nrg.attr.ExtAttrValue;
@@ -28,8 +28,14 @@ import org.junit.Test;
 
 @SuppressWarnings("unchecked")
 public class AttrAdapterTest {
-  final static private File fsdir = new File(System.getProperty("test.data.dir"));
-  final static String[] filenames = {"02061134/03751309", "02061134/03751335", "02061134/03751322"};  
+  // Uses sample data available here:
+  // http://nrg.wustl.edu/projects/DICOM/sample1.zip
+  final static private File fsdir = new File(System.getProperty("sample.data.dir"));
+  final static String[] filenames = {
+    "1.MR.head_DHead.4.3.20061214.091206.156000.0506717986.dcm.gz",
+    "1.MR.head_DHead.4.11.20061214.091206.156000.8007818018.dcm.gz",
+    "1.MR.head_DHead.4.12.20061214.091206.156000.6027118028.dcm.gz"
+  };
   final static FileSet fs;
   static {
     try {
@@ -177,7 +183,8 @@ public class AttrAdapterTest {
 
   @Test
   public final void testGetValuesGiven() {
-    AttrAdapter aa = new AttrAdapter(fs);
+    final Map<ExtAttrDef<Integer,String>,Exception> failures = new HashMap<ExtAttrDef<Integer,String>,Exception>();
+    final AttrAdapter aa = new AttrAdapter(fs);
     aa.add(new TestAttrDef.Abstract("voxelRes", Tag.PixelSpacing, Tag.SliceThickness) {
       @Override
       public String convertText(Map<Integer,String> attrs) {
@@ -187,10 +194,11 @@ public class AttrAdapterTest {
     });
     aa.add(new TestAttrDef.Empty("empty"));
     Map<Integer,String> scanSpec = new HashMap<Integer,String>();
-    scanSpec.put(Tag.SeriesNumber, "2");
+    scanSpec.put(Tag.SeriesNumber, "4");
     List<ExtAttrValue> vals = null;
     try {
-      vals = aa.getValuesGiven(scanSpec);
+      vals = aa.getValuesGiven(scanSpec, failures);
+      assertTrue(failures.isEmpty());
     } catch (ExtAttrException e) {
       fail(e.getMessage());
     }
@@ -200,13 +208,14 @@ public class AttrAdapterTest {
     assertEquals(2, vals.size());
     ExtAttrValue val = vals.get(0);
     assertEquals("voxelRes", val.getName());
-    assertEquals("1, 1, 1.25", val.getText());
+    assertEquals("1, 1, 1", val.getText());
     assertEquals("empty", vals.get(1).getName());
   }
 
   @Test
   public final void testGetValues() {
-    AttrAdapter aa = new AttrAdapter(fs);
+    final Map<ExtAttrDef<Integer,String>,Exception> failures = new HashMap<ExtAttrDef<Integer,String>,Exception>();
+    final AttrAdapter aa = new AttrAdapter(fs);
     aa.add(new TestAttrDef.Abstract("date-and-time", Tag.StudyDate,Tag.StudyTime) {
       @Override
       public String convertText(Map<Integer,String> attrs) {
@@ -217,7 +226,8 @@ public class AttrAdapterTest {
     aa.add(new TestAttrDef.Empty("empty"));
     List<ExtAttrValue> vals = null;
     try {
-      vals = aa.getValues();
+      vals = aa.getValues(failures);
+      assertTrue(failures.isEmpty());
     } catch (ExtAttrException e) {
       fail(e.getMessage());
     }
@@ -227,7 +237,7 @@ public class AttrAdapterTest {
     assertEquals(2, vals.size());
     ExtAttrValue val = vals.get(0);
     assertEquals("date-and-time", val.getName());
-    assertEquals("20051114 at 140158.218000", val.getText());
+    assertEquals("20061214 at 091206.156000", val.getText());
     val = vals.get(1);
     assertEquals("empty", val.getName());
   }
@@ -277,14 +287,15 @@ public class AttrAdapterTest {
 
   @Test
   public final void testGetMultipleValuesGiven() {
-    AttrAdapter aa = new AttrAdapter(fs);
+    final Map<ExtAttrDef<Integer,String>,Exception> failures = new HashMap<ExtAttrDef<Integer,String>,Exception>();
+    final AttrAdapter aa = new AttrAdapter(fs);
     aa.add(new TestAttrDef.Text("series number", Tag.SeriesNumber));
     aa.add(new TestAttrDef.Empty("empty"));	// this causes problems
     Map<Integer,String> scanSpec = new HashMap<Integer,String>();
-    scanSpec.put(Tag.StudyDate, "20051114");
+    scanSpec.put(Tag.StudyDate, "20061214");
     final List<Set<ExtAttrValue>> vals;
     try {
-      vals = aa.getMultipleValuesGiven(scanSpec);
+      vals = aa.getMultipleValuesGiven(scanSpec, failures);
     } catch (ConversionFailureException e) {
       fail(e.getMessage() + " for " + e.getAttr());
       return;
@@ -296,25 +307,26 @@ public class AttrAdapterTest {
     assert vals != null;
 
     assertEquals(2, vals.size());
-    assertEquals(8, vals.get(0).size());
+    assertEquals(3, vals.get(0).size());
     assertEquals(1, vals.get(1).size());        // only one value (null) of empty attribute
   }
 
   @Test
   public final void testGetMultipleValues() {
-    AttrAdapter aa = new AttrAdapter(fs);
+    final Map<ExtAttrDef<Integer,String>,Exception> failures = new HashMap<ExtAttrDef<Integer,String>,Exception>();
+    final AttrAdapter aa = new AttrAdapter(fs);
     aa.add(new TestAttrDef.Text("series number", Tag.SeriesNumber));
     aa.add(new TestAttrDef.Empty("empty"));
     List<Set<ExtAttrValue>> vals = null;
     try {
-      vals = aa.getMultipleValuesGiven(new HashMap<Integer,String>());
+      vals = aa.getMultipleValuesGiven(new HashMap<Integer,String>(), failures);
     } catch (ExtAttrException e) {
       fail(e.getMessage());
     }
     assertNotNull(vals);
     assert vals != null;
     assertEquals(2, vals.size());
-    assertEquals(8, vals.get(0).size());
+    assertEquals(3, vals.get(0).size());
     assertEquals(1, vals.get(1).size());
   }
 }
