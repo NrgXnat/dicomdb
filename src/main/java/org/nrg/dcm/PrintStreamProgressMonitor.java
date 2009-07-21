@@ -12,6 +12,7 @@ import java.io.PrintStream;
 public final class PrintStreamProgressMonitor implements ProgressMonitorI {
   private final PrintStream out;
   private String note = "";
+  @SuppressWarnings("unused")
   private int min = 0, max = 0;
   
   /**
