@@ -1,48 +1,105 @@
+/**
+ * Copyright (c) 2006-2009 Washington University
+ */
 package org.nrg.dcm;
 
 import static org.junit.Assert.*;
 
+import java.io.BufferedInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
+import java.util.zip.GZIPInputStream;
 
-import org.apache.log4j.BasicConfigurator;
 import org.dcm4che2.data.BasicDicomObject;
 import org.dcm4che2.data.DicomObject;
 import org.dcm4che2.data.Tag;
 import org.dcm4che2.data.VR;
+import org.dcm4che2.io.DicomInputStream;
+import org.dcm4che2.io.DicomOutputStream;
 
-import org.junit.Before;
 import org.junit.Test;
 
 import org.nrg.attr.ConversionFailureException;
 
 public class DataSetAttrsTest {
-  // These parameters are all dependent on one specific dataset I use for testing.
-  final private File dir = new File(System.getProperty("test.data.dir"));
-  final private File dataDir = new File(dir, "02061134");
-  final private File headlessDir = new File(dir, "headless");
-  final private File file = new File(dataDir, "03751911");
-  final private File headless = new File(headlessDir, "03751309");
+  // Tests based on the sample1 dataset, with each file gzipped
+  private static final File dataDir = new File(System.getProperty("sample.data.dir"));
+  private static final File file = new File(dataDir, "1.MR.head_DHead.4.1.20061214.091206.156000.1632817982.dcm.gz");
+  private static final File headless;
+  static {
+    try {
+      headless = File.createTempFile("headless", ".dcm");
+    } catch (IOException e) {
+      throw new RuntimeException(e);
+    }
+  }
 
   final private String sequenceName = "*tfl3d1_ns";
 
-  @Before
-  public void setUp() throws Exception {
-    BasicConfigurator.configure();
+  private static final String GZIP_SUFFIX = ".gz";
+  
+  private static final DicomObject readPart10File(final File f) throws IOException {
+    InputStream fin = new FileInputStream(file);
+    try {
+      if (file.getName().endsWith(GZIP_SUFFIX)) {
+        fin = new GZIPInputStream(fin);
+      }
+      final BufferedInputStream bin = new BufferedInputStream(fin);
+      try {
+        final DicomInputStream in = new DicomInputStream(bin);
+        try {
+          final DicomObject o = in.readDicomObject();
+          if (o.contains(Tag.FileMetaInformationVersion)) {
+            // looks part 10 compliant; assume it's valid
+            return o;
+          } else {
+            throw new IOException(file.getPath()
+                + " is not a valid DICOM file: no part 10 header");
+          }
+        } catch (IOException e) {
+          throw e;
+        } finally {
+          try { in.close(); } catch (IOException ignore) {}
+        }
+      } finally {
+        try { bin.close(); } catch (IOException ignore) {}
+      }
+    } finally {
+      try { fin.close(); } catch (IOException ignore) {}
+    }
   }
-
+  
+  
+  private static final void makeFMIlessCopy(final File dest, final File source)
+  throws IOException {
+    final DicomObject o = readPart10File(source);
+    final DicomOutputStream dos = new DicomOutputStream(dest);
+    try {
+      dos.writeDataset(o, o.getString(Tag.TransferSyntaxUID));
+    } finally {
+      dos.close();
+    }
+  }
+  
+  
   @Test
   public final void testDataSetAttrsFileInt() {
     try {
       final DataSetAttrs dsa = new DataSetAttrs(file, Tag.SequenceName);
       assertNotNull(dsa);
-      final DataSetAttrs hdsa = new DataSetAttrs(headless, Tag.SequenceName);
-      assertNotNull(hdsa);
+      
+        makeFMIlessCopy(headless, file);
+        final DataSetAttrs hdsa = new DataSetAttrs(headless, Tag.SequenceName);
+        assertNotNull(hdsa);
     } catch (IOException e) {
       fail("DataSetAttrs() generated an IOException: " + e);
+    } finally {
+      headless.delete();
     }
   }
 
@@ -137,11 +194,13 @@ public class DataSetAttrsTest {
     try {
       DataSetAttrs dsa = new DataSetAttrs(file, Tag.PixelData - 1);
       assertNotNull(dsa);
-      Iterator<Integer> tagi = dsa.iterator();
+      final Iterator<Integer> tagi = dsa.iterator();
       assertNotNull(tagi);
       assertTrue(tagi.hasNext());
       assertEquals(Tag.SpecificCharacterSet, tagi.next());
       assertEquals(Tag.ImageType, tagi.next());
+      assertEquals(Tag.InstanceCreationDate, tagi.next());
+      assertEquals(Tag.InstanceCreationTime, tagi.next());
       assertEquals(Tag.SOPClassUID, tagi.next());
       // and on and on...
     } catch (IOException e) {

@@ -1,6 +1,5 @@
 /**
- * $Id: FileSetTest.java,v 1.9 2008/01/14 17:08:08 karchie Exp $
- * Copyright (c) 2006 Washington University
+ * Copyright (c) 2006-2009 Washington University
  */
 package org.nrg.dcm;
 
@@ -26,7 +25,7 @@ import org.nrg.attr.ConversionFailureException;
 import org.dcm4che2.data.Tag;
 
 public class FileSetTest {
-  // These parameters are all dependent on a specific fileset I use for testing.
+  // Uses sample1 dataset
   final static private File dir = new File(System.getProperty("sample.data.dir"));
   final static private int numImageFiles = 528;
   final static private int numSequences = 2;
@@ -47,9 +46,6 @@ public class FileSetTest {
   private final static File file3;
 
   static {
-    org.apache.log4j.BasicConfigurator.configure();
-    org.apache.log4j.Logger.getLogger("org.dcm4che2").setLevel(org.apache.log4j.Level.WARN);
-    org.apache.log4j.Logger.getLogger("org.nrg.dcm").setLevel(org.apache.log4j.Level.TRACE);
     try {
       dds = new FileSet(dir);
     } catch (IOException e) {

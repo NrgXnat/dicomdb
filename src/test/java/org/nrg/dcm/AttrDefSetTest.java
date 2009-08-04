@@ -1,3 +1,6 @@
+/**
+ * Copyright (c) 2006-2009 Washington University
+ */
 package org.nrg.dcm;
 
 import java.util.Arrays;
@@ -7,7 +10,6 @@ import java.util.Iterator;
 
 import static org.junit.Assert.*;
 
-import org.junit.Before;
 import org.junit.Test;
 
 import org.nrg.dcm.TestAttrDef;
@@ -15,12 +17,6 @@ import org.nrg.attr.ExtAttrDef;
 
 @SuppressWarnings("unchecked")
 public class AttrDefSetTest {
-	@Before
-	public void initialize() {
-		org.apache.log4j.BasicConfigurator.configure();
-		org.apache.log4j.Logger.getLogger("org.dcm4che2").setLevel(org.apache.log4j.Level.WARN);
-	}
-	
   @Test
   public final void testAddExtAttrDef() {
     AttrDefSet a = new AttrDefSet();

@@ -1,3 +1,6 @@
+/**
+ * Copyright (c) 2006-2009 Washington University
+ */
 package org.nrg.dcm;
 
 import java.util.Calendar;
@@ -10,7 +13,6 @@ import org.dcm4che2.data.Tag;
 
 import static org.junit.Assert.*;
 
-import org.junit.Before;
 import org.junit.Test;
 
 import org.nrg.dcm.DirectoryRecord;
@@ -18,10 +20,6 @@ import org.nrg.dcm.DirectoryRecord;
 public class DirectoryRecordTest {
   private final static SimpleDateFormat dicomDateFormat = new SimpleDateFormat("yyyyMMdd");
   private final static SimpleDateFormat dicomTimeFormat = new SimpleDateFormat("HHmmss.SSS");
-
-  @Before
-  public void setUp() throws Exception {
-  }
 
   @Test
   public final void testDirectoryRecordType() {
