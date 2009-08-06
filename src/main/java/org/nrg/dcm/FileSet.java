@@ -871,7 +871,7 @@ public final class FileSet {
    * cache the results.
    * @param tags DICOM tags of all attributes of interest
    * @throws IOException
-   * @throws ConversionFailureException
+   * @throws SQLException
    */
   public void fillCache(final Collection<Integer> tags,
       final Map<Integer,ConversionFailureException> failed,
@@ -1030,7 +1030,7 @@ public final class FileSet {
   /**
    * @see #getUniqueCombinations(Set)
    * @throws IOException
-   * @throws ConversionFailureException
+   * @throws SQLException
    */
   public Set<Map<Integer,String>> getUniqueCombinations(final Map<Integer,ConversionFailureException> failed,
       final Integer... tags)
@@ -1047,7 +1047,7 @@ public final class FileSet {
    * @param requested	set of tags of requested attributes
    * @return set of maps, each map holding a tag->value combination
    * @throws IOException
-   * @throws ConversionFailureException
+   * @throws SQLException
    */
   public Set<Map<Integer,String>> getUniqueCombinationsGivenValues(
       final Map<Integer,String> given, final Collection<Integer> requested,
@@ -1178,11 +1178,11 @@ public final class FileSet {
   /**
    * @see #getUniqueValues(Set)
    * @throws IOException
-   * @throws ConversionFailureException
+   * @throws SQLException
    */
   public Map<Integer,Set<String>> getUniqueValues(final Map<Integer,ConversionFailureException> failed,
       final Integer... tags)
-  throws IOException,ConversionFailureException,SQLException {
+  throws IOException,SQLException {
     return getUniqueValues(Arrays.asList(tags), failed);
   }
 
@@ -1194,7 +1194,7 @@ public final class FileSet {
    *    these attributes in these files (e.g., if we just filled the cache)
    * @return Map from DICOM tag to set of values
    * @throws IOException
-   * @throws ConversionFailureException
+   * @throws SQLException
    */
   private Map<Integer,Set<String>>
   getUniqueValuesFromFiles(final Set<File> files, final Collection<Integer> requested,
@@ -1256,7 +1256,7 @@ public final class FileSet {
    * @param tags DICOM tags of attributes to be examined
    * @return Map from DICOM tag to set of values
    * @throws IOException
-   * @throws ConversionFailureException
+   * @throws SQLException
    */
   public Map<Integer,Set<String>>
   getUniqueValuesFromFiles(final Set<File> files, final Collection<Integer> tags,
@@ -1296,7 +1296,7 @@ public final class FileSet {
    * @param maxTag
    * @return
    * @throws IOException
-   * @throws ConversionFailureException
+   * @throws SQLException
    */
   public Map<Integer,String>
   getValuesFromFile(final File file, final int minTag, final int maxTag,
@@ -1366,7 +1366,7 @@ public final class FileSet {
    * @param pns ProgressMonitorI objects to monitor progress
    * @return
    * @throws IOException
-   * @throws ConversionFailureException
+   * @throws SQLException
    */
   public Map<Integer,Set<String>>
   getUniqueValuesFromFiles(final Set<File> files, final int minTag, final int maxTag,
