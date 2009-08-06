@@ -246,7 +246,7 @@ public class AttrAdapterTest {
   public final void testGetValuesForFiles() throws Exception {
     final AttrDefSet s = new AttrDefSet();
     s.add("scanner", Tag.StationName);
-    s.add("operator", Tag.OperatorName);
+    s.add("operator", Tag.OperatorsName);
     s.add("sessionPatientName", Tag.PatientName);
     s.add(new TestAttrDef.Empty("empty"));
 

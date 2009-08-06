@@ -119,7 +119,7 @@ public class DataSetAttrsTest {
     attrs.add(Tag.SequenceName);
     attrs.add(Tag.AcquisitionDate);
     attrs.add(Tag.AcquisitionTime);
-    attrs.add(Tag.OperatorName);
+    attrs.add(Tag.OperatorsName);
 
     // and again with a nonempty set
     try {

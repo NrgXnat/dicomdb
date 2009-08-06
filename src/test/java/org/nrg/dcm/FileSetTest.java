@@ -262,7 +262,7 @@ public class FileSetTest {
     assertTrue(failures.isEmpty());
     assertEquals(numSeries, combs.size());
 
-    tags.add(Tag.OperatorName);
+    tags.add(Tag.OperatorsName);
     try {
       combs = dds.getUniqueCombinations(tags, failures);
       assertTrue(failures.isEmpty());
