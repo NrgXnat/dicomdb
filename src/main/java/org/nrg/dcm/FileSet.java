@@ -51,6 +51,7 @@ import org.nrg.dcm.DicomUtils;
  * @author Kevin A. Archie <karchie@npg.wustl.edu>
  */
 public final class FileSet {
+  private static final String PROP_RETAIN_DB = "org.nrg.DicomDB.retain-db";
   private static final String DICOMDIR = "DICOMDIR";
   private static final String DBPREFIX = "org.nrg.dcm";
   private static final String DBSUFFIX = "-db";
@@ -171,7 +172,7 @@ public final class FileSet {
     recordTags.add(Tag.SOPClassUID);            // need these two tags for transfer capabilities;
     recordTags.add(Tag.TransferSyntaxUID);      // also, DataSetAttrs constructor needs at least one tag
 
-    if (factory == null) {
+    if (null == factory) {
       patients = null;
     } else {
       patients = new LinkedHashSet<DirectoryRecord>();
@@ -180,8 +181,8 @@ public final class FileSet {
       }
     }
 
-    if (options == null) {
-      options = new HashMap<String,String>();        // needs to be non-null
+    if (null == options) {
+      options = Collections.emptyMap();
     }
 
     final StringBuilder createTable = new StringBuilder("CREATE ");
@@ -228,16 +229,17 @@ public final class FileSet {
     qPathAddRow = db.prepareStatement("INSERT INTO " + tableName + " ( path, sop_class_uid, transfer_syntax_uid ) VALUES ( ?, ?, ? )");
     qPathDeleteRow = db.prepareStatement("DELETE FROM " + tableName + " WHERE path=?");
 
-    for (final String suffix : new String[]{".properties", ".script", ".data", ".backup", ".log", ".lck"}) {
-      File f = new File(dbf.getPath() + suffix);
-      dbFiles.add(f);
-      f.deleteOnExit();
+    if (!"true".equals(System.getProperty(PROP_RETAIN_DB))) {
+      for (final String suffix : new String[]{"", ".properties", ".script", ".data", ".backup", ".log", ".lck"}) {
+        final File f = new File(dbf.getPath() + suffix);
+        dbFiles.add(f);
+        f.deleteOnExit();
+      }
     }
-    dbf.delete(); // now we're done with the seed temp file
 
     // findDataFiles() must come after DirectoryRecord factory configuration
     findDataFiles(files, pn);
-    if (pn != null) {
+    if (null != pn ) {
       pn.close();
     }
   }
@@ -341,7 +343,11 @@ public final class FileSet {
     try {
       final Statement s = db.createStatement();
       try {
-        s.execute("SHUTDOWN");
+        if ("true".equals(System.getProperty(PROP_RETAIN_DB))) {
+          s.execute("SHUTDOWN IMMEDIATELY");
+        } else {
+          s.execute("SHUTDOWN");
+        }
       } finally {
         s.close();
       }
