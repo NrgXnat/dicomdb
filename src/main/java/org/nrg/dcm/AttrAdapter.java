@@ -6,19 +6,15 @@ package org.nrg.dcm;
 import java.io.File;
 import java.io.IOException;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
+import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.lang.String;
 
 import org.apache.log4j.Logger;
-import org.dcm4che2.util.TagUtils;
 import org.nrg.attr.AbstractAttrAdapter;
 import org.nrg.attr.ExtAttrDef;
 import org.nrg.attr.ExtAttrException;
@@ -36,17 +32,26 @@ import org.nrg.attr.ExtAttrDef.Optional;
  *
  */
 public class AttrAdapter extends AbstractAttrAdapter<Integer,String> {
+  private static final Map<Integer,String> EMPTY_CONTEXT = Collections.emptyMap();
+  
   private final Logger logger = Logger.getLogger(AttrAdapter.class);
-  private final FileSet fs;
-
+  private final DicomMetadataStore store;
+  private final Map<Integer,String> context;
+  
+  public AttrAdapter(final DicomMetadataStore store, final Map<Integer,String> context,
+      final ReadableAttrDefSet<Integer,String>...attrs) {
+    super(new AttrDefSet(), attrs);
+    this.store = store;
+    this.context = Collections.unmodifiableMap(new LinkedHashMap<Integer,String>(context));
+  }
+  
   /**
    * Creates a new attribute adapter for the given FileSet
-   * @param fs DICOM FileSet
+   * @param store DICOM FileSet
    * @param attrs AttributeSets for conversion
    */
-  public AttrAdapter(final FileSet fs, final ReadableAttrDefSet<Integer,String>...attrs) {
-    super(new AttrDefSet(), attrs);
-    this.fs = fs;
+  public AttrAdapter(final DicomMetadataStore fs, final ReadableAttrDefSet<Integer,String>...attrs) {
+    this(fs, EMPTY_CONTEXT, attrs);
   }
 
   public Collection<Map<Integer,String>>
@@ -55,7 +60,9 @@ public class AttrAdapter extends AbstractAttrAdapter<Integer,String> {
       final Map<Integer,ConversionFailureException> failures)
       throws ExtAttrException {
     try {
-      return fs.getUniqueCombinationsGivenValues(given, attrs, failures);
+      final Map<Integer,String> g = new LinkedHashMap<Integer,String>(context);
+      g.putAll(given);
+      return store.getUniqueCombinationsGivenValues(g, attrs, failures);
     } catch (IOException e) {
       throw new ExtAttrException(e);
     } catch (SQLException e) {
@@ -71,70 +78,93 @@ public class AttrAdapter extends AbstractAttrAdapter<Integer,String> {
    * @throws NoUniqueValueException
    * @throws ExtAttrConversionException
    */
-  public Map<File,List<ExtAttrValue>> getValuesForFiles(final File...files)
-      throws IOException,SQLException {
-    final Map<File,List<ExtAttrValue>> values =
-      new HashMap<File,List<ExtAttrValue>>();
-
-    final Map<Integer,ConversionFailureException> failedDICOM = new LinkedHashMap<Integer,ConversionFailureException>();
-    final Collection<Integer> tags = getDefs().getNativeAttrs();
-    fs.fillCache(tags, failedDICOM);
-
-    for (final File file : files) {
-      values.put(file, new LinkedList<ExtAttrValue>());
-      ATTRS: for (final ExtAttrDef<Integer,String> ea : getDefs()) {
-        final Set<File> thisFile = new HashSet<File>();
-        thisFile.add(file);
-        final Map<Integer,Set<String>> dcmVals = fs.getUniqueValuesFromFiles(thisFile, tags, failedDICOM);
-
-        final Map<Integer,String> singDcmVals = new HashMap<Integer,String>();
-        for (final int tag : dcmVals.keySet()) {
-          final Iterator<String> valsi = dcmVals.get(tag).iterator();
-          if (!valsi.hasNext()) {
-            if (ea.requires(tag)) {
-              // TODO: export this failure
-              if (logger.isInfoEnabled()) {
-                final StringBuilder sb = new StringBuilder("DICOM attribute ");
-                sb.append(TagUtils.toString(tag));
-                sb.append(" is missing in ").append(file);
-                sb.append("; required for ").append(ea);
-                logger.info(sb);
-              }
-             continue ATTRS;
-            }
-          } else {
-            final String val = valsi.next();
-            if (valsi.hasNext()) {
-              throw new RuntimeException("multiple DICOM attribute values in single file?");
-            } else {
-              singDcmVals.put(tag, val);
-            }
-          }
-        }
+  public Map<File,List<ExtAttrValue>> getValuesForFiles()
+  throws IOException,SQLException {
+    final Map<File,List<ExtAttrValue>> values = new LinkedHashMap<File,List<ExtAttrValue>>();    
+    for (final Map.Entry<File,Map<Integer,String>> fme
+        : store.getValuesForFilesMatching(getDefs().getNativeAttrs(), context).entrySet()) {
+      final List<ExtAttrValue> fvs = new ArrayList<ExtAttrValue>();
+      values.put(fme.getKey(), fvs);
+      for (final ExtAttrDef<Integer,String> ea : getDefs()) {
         try {
-          values.get(file).add(ea.convert(singDcmVals));
+          fvs.add(ea.convert(fme.getValue()));
         } catch (ConversionFailureException e) {
           if (ea instanceof Optional) {
-            // no problem, just skip it
+            // no problem for this attribute to be undefined
           } else {
             // TODO: export this failure
             final StringBuilder sb = new StringBuilder("Unable to build attribute ");
-            sb.append(ea).append(" from file ").append(file);
+            sb.append(ea).append(" from file ").append(fme.getKey());
             logger.warn(sb, e);
           }
         }
       }
     }
-
-    //    } catch (ConversionFailureException e) {
-    //      final Set<String> failedAttrs = new HashSet<String>();
-    //      for (final ExtAttrDef<Integer,String> ea : getDefs()) {
-    //        if (ea.getAttrs().contains(e.getAttr()))
-    //          failedAttrs.add(ea.getName());
-    //      }
-    //      throw new ConversionFailureException(e, failedAttrs.toArray(new String[0]));
-    //    }
-
     return values;
   }
+//  public Map<File,List<ExtAttrValue>> getValuesForFiles(final File...files)
+//      throws IOException,SQLException {
+//    final Map<File,List<ExtAttrValue>> values =
+//      new HashMap<File,List<ExtAttrValue>>();
+//
+//    final Map<Integer,ConversionFailureException> failedDICOM = new LinkedHashMap<Integer,ConversionFailureException>();
+//    final Collection<Integer> tags = getDefs().getNativeAttrs();
+//
+//    for (final File file : files) {
+//      values.put(file, new LinkedList<ExtAttrValue>());
+//      ATTRS: for (final ExtAttrDef<Integer,String> ea : getDefs()) {
+//        final Set<File> thisFile = new HashSet<File>();
+//        thisFile.add(file);
+//        final Map<Integer,Set<String>> dcmVals = store.getUniqueValuesFromFiles(thisFile, tags, failedDICOM);
+//
+//        final Map<Integer,String> singDcmVals = new HashMap<Integer,String>();
+//        for (final int tag : dcmVals.keySet()) {
+//          final Iterator<String> valsi = dcmVals.get(tag).iterator();
+//          if (!valsi.hasNext()) {
+//            if (ea.requires(tag)) {
+//              // TODO: export this failure
+//              if (logger.isInfoEnabled()) {
+//                final StringBuilder sb = new StringBuilder("DICOM attribute ");
+//                sb.append(TagUtils.toString(tag));
+//                sb.append(" is missing in ").append(file);
+//                sb.append("; required for ").append(ea);
+//                logger.info(sb);
+//              }
+//             continue ATTRS;
+//            }
+//          } else {
+//            final String val = valsi.next();
+//            if (valsi.hasNext()) {
+//              throw new RuntimeException("multiple DICOM attribute values in single file?");
+//            } else {
+//              singDcmVals.put(tag, val);
+//            }
+//          }
+//        }
+//        try {
+//          values.get(file).add(ea.convert(singDcmVals));
+//        } catch (ConversionFailureException e) {
+//          if (ea instanceof Optional) {
+//            // no problem, just skip it
+//          } else {
+//            // TODO: export this failure
+//            final StringBuilder sb = new StringBuilder("Unable to build attribute ");
+//            sb.append(ea).append(" from file ").append(file);
+//            logger.warn(sb, e);
+//          }
+//        }
+//      }
+//    }
+//
+//    //    } catch (ConversionFailureException e) {
+//    //      final Set<String> failedAttrs = new HashSet<String>();
+//    //      for (final ExtAttrDef<Integer,String> ea : getDefs()) {
+//    //        if (ea.getAttrs().contains(e.getAttr()))
+//    //          failedAttrs.add(ea.getName());
+//    //      }
+//    //      throw new ConversionFailureException(e, failedAttrs.toArray(new String[0]));
+//    //    }
+//
+//    return values;
+//  }
 }

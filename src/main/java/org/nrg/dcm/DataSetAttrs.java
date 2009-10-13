@@ -42,36 +42,45 @@ public final class DataSetAttrs implements Iterable<Integer> {
   private final int maxTag;
   private final SortedSet<Integer> tagSet;
 
+  DataSetAttrs(final DicomObject o, final int maxTag) {
+    this.maxTag = maxTag;
+    this.o = o;
+    this.tagSet = new TreeSet<Integer>();
+    for (final Iterator<DicomElement> ei = o.datasetIterator(); ei.hasNext(); ) {
+      final DicomElement e = ei.next();
+      if (!ignoredVRs.contains(e.vr())) {
+        tagSet.add(e.tag());
+      }
+    }
+  }
+  
+  DataSetAttrs(final DicomObject o, final Collection<Integer> tags) {
+    this.o = o;
+    this.tagSet = new TreeSet<Integer>(tags);
+    this.maxTag = tagSet.last();
+  }
+  
   /**
    * @param file DICOM file from which attributes are to be read
    * @param maxTag largest tag value of attributes to be read
    * @throws IOException if file is empty or not a DICOM file
    */
   DataSetAttrs(final File file, final int maxTag) throws IOException {
-    this.maxTag = maxTag;
-    o = read(file, maxTag);
-    tagSet = new TreeSet<Integer>();
-    for (final Iterator<DicomElement> ei = o.datasetIterator(); ei.hasNext(); ) {
-      final DicomElement e = ei.next();
-      if (!ignoredVRs.contains(e.vr()))
-        tagSet.add(e.tag());
-    }
-
+    this(read(file, maxTag), maxTag);
   }
-
+  
   DataSetAttrs(final File file, final Collection<Integer> tags) throws IOException {
-    if (tags.isEmpty())
-      throw new IllegalArgumentException("DataSetAttrs taglist must not be empty");
-    tagSet = new TreeSet<Integer>(tags);
-    maxTag = tagSet.last();
-    o = read(file, maxTag);
+    this(read(file, Collections.max(tags)), tags);
   }
-
+  
   DataSetAttrs(final File file) throws IOException {
     this(file,Integer.MAX_VALUE);
   }
 
-
+  /*
+   * (non-Javadoc)
+   * @see java.lang.Object#toString()
+   */
   public String toString() {
     final StringBuilder sb = new StringBuilder(super.toString());
     sb.append(new Utils.Mapper<Integer,String>(tagSet) {

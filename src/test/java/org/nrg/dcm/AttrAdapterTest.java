@@ -6,6 +6,10 @@ package org.nrg.dcm;
 import java.io.File;
 import java.io.IOException;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
@@ -18,7 +22,6 @@ import org.nrg.attr.ExtAttrDef;
 import org.nrg.attr.ExtAttrException;
 import org.nrg.dcm.TestAttrDef;
 import org.nrg.attr.ExtAttrValue;
-import org.nrg.dcm.FileSet;
 import org.nrg.dcm.AttrAdapter;
 
 import static org.junit.Assert.*;
@@ -36,19 +39,19 @@ public class AttrAdapterTest {
     "1.MR.head_DHead.4.11.20061214.091206.156000.8007818018.dcm.gz",
     "1.MR.head_DHead.4.12.20061214.091206.156000.6027118028.dcm.gz"
   };
-  final static FileSet fs;
+  final static DicomMetadataStore fs;
   static {
+    final Collection<Integer> tags = new ArrayList<Integer>(Arrays.asList(
+        Tag.StudyDate, Tag.StudyTime, Tag.PixelSpacing, Tag.SliceThickness, Tag.SeriesNumber
+        ));
     try {
-      fs = new FileSet(fsdir);
+      fs = new EnumeratedMetadataStore(Collections.singleton(fsdir), tags);
     } catch (IOException e) {
       fail("Unable to create FileSet: " + e.getMessage());
       throw new RuntimeException("fail failed?");
     } catch (SQLException e) {
       fail("Unable to create FileSet: " + e.getMessage());
       throw new RuntimeException("fail failed?");
-    }
-    if (fs == null) {
-      fail("Unable to create FileSet");
     }
   }
 
@@ -240,48 +243,6 @@ public class AttrAdapterTest {
     assertEquals("20061214 at 091206.156000", val.getText());
     val = vals.get(1);
     assertEquals("empty", val.getName());
-  }
-
-  @Test
-  public final void testGetValuesForFiles() throws Exception {
-    final AttrDefSet s = new AttrDefSet();
-    s.add("scanner", Tag.StationName);
-    s.add("operator", Tag.OperatorsName);
-    s.add("sessionPatientName", Tag.PatientName);
-    s.add(new TestAttrDef.Empty("empty"));
-
-    final AttrAdapter aa = new AttrAdapter(fs);
-    aa.add(s);
-
-    final File onefile;
-    try {
-      onefile = new File(fsdir, filenames[0]).getCanonicalFile();
-    } catch (IOException e) {
-      fail("unable to get canonical file: " + e.getMessage());
-      return;
-    }
-
-    Map<File, List<ExtAttrValue>> vals = aa.getValuesForFiles(onefile);
-    assertNotNull(vals);
-
-    assertEquals(1, vals.size());
-    assertTrue(vals.containsKey(onefile));
-    assertEquals("scanner", vals.get(onefile).get(0).getName());
-    assertEquals("operator", vals.get(onefile).get(1).getName());
-    assertEquals("sessionPatientName", vals.get(onefile).get(2).getName());
-    assertEquals("empty", vals.get(onefile).get(3).getName());
-
-    File[] files = new File[filenames.length];
-    for (int i = 0; i < files.length; i++)
-      try {
-        files[i] = new File(fsdir, filenames[i]).getCanonicalFile();
-      } catch (IOException e) {
-        fail("Unable to get canonical file: " + e.getMessage());
-      }
-
-      vals = aa.getValuesForFiles(files);
-      assertNotNull(vals);
-      assertEquals(3, vals.size());
   }
 
 
