@@ -23,6 +23,8 @@ public interface DicomMetadataStore {
   void add(Iterable<File> files, ProgressMonitorI pm) throws IOException,SQLException;
   void add(Iterable<File> files) throws IOException,SQLException;
   
+  void remove(Map<Integer,String> constraints) throws SQLException;
+  
   Set<File> getDataFiles() throws SQLException;
   
   int getSize() throws SQLException;

@@ -208,6 +208,19 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
   public void add(final Iterable<File> files) throws IOException, SQLException {
     findDataFiles(files, null);
   }
+  
+  public void remove(Map<Integer,String> constraints) throws SQLException {
+    final StringBuilder sb = new StringBuilder("DELETE FROM ");
+    sb.append(tableName);
+    appendConstraints(sb, constraints);
+    final Statement s = db.createStatement();
+    try {
+      final int count = s.executeUpdate(sb.toString());
+      logger.trace("Removed " + count + " objects");
+    } finally {
+      s.close();
+    }
+  }
 
   /* (non-Javadoc)
    * @see org.nrg.dcm.DicomMetadataStore#getDataFiles()
