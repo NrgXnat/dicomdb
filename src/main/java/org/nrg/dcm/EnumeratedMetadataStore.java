@@ -209,7 +209,28 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
     findDataFiles(files, null);
   }
   
-  public void remove(Map<Integer,String> constraints) throws SQLException {
+  /*
+   * (non-Javadoc)
+   * @see org.nrg.dcm.DicomMetadataStore#dispose()
+   */
+  public void dispose() {
+    try {
+      final Statement s = db.createStatement();
+      try {
+        s.executeUpdate("SHUTDOWN IMMEDIATELY");
+      } finally {
+        s.close();
+      }
+    } catch (SQLException e) {
+      logger.warn("Error shutting down datebase", e);
+    }
+    for (final File f : dbFiles) {
+      f.delete();
+    }
+  }
+  
+  
+  public void remove(final Map<Integer,String> constraints) throws SQLException {
     final StringBuilder sb = new StringBuilder("DELETE FROM ");
     sb.append(tableName);
     appendConstraints(sb, constraints);
