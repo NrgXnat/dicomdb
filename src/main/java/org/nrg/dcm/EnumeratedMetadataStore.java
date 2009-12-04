@@ -229,7 +229,10 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
     }
   }
   
-  
+  /*
+   * (non-Javadoc)
+   * @see org.nrg.dcm.DicomMetadataStore#remove(java.util.Map)
+   */
   public void remove(final Map<Integer,String> constraints) throws SQLException {
     final StringBuilder sb = new StringBuilder("DELETE FROM ");
     sb.append(tableName);
@@ -241,6 +244,29 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
     } finally {
       s.close();
     }
+  }
+  
+  /*
+   * (non-Javadoc)
+   * @see org.nrg.dcm.DicomMetadataStore#remove(java.lang.Iterable)
+   */
+  public void remove(final Iterable<File> files) throws SQLException {
+      final StringBuilder sb = new StringBuilder("DELETE FROM ");
+      sb.append(tableName);
+      sb.append(" WHERE path IN (");
+      DicomUtils.join(new Utils.Mapper<File,String>() {
+	  public final String of(final File f) {
+	      return "'" + f.getPath() + "'";
+	  }
+      }, ",");
+      sb.append(")");
+      final Statement s = db.createStatement();
+      try {
+	  final int count = s.executeUpdate(sb.toString());
+	  logger.trace("Removed " + count + " objects");
+      } finally {
+	  s.close();
+      }
   }
 
   /* (non-Javadoc)

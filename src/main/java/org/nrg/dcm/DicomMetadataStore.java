@@ -25,6 +25,7 @@ public interface DicomMetadataStore {
   
   void dispose();
   
+  void remove(Iterable<File> files) throws SQLException;
   void remove(Map<Integer,String> constraints) throws SQLException;
   
   Set<File> getDataFiles() throws SQLException;
