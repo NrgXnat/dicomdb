@@ -47,11 +47,9 @@ public class AttrAdapterTest {
     try {
       fs = new EnumeratedMetadataStore(Collections.singleton(fsdir), tags);
     } catch (IOException e) {
-      fail("Unable to create FileSet: " + e.getMessage());
-      throw new RuntimeException("fail failed?");
+    	throw new RuntimeException(e);
     } catch (SQLException e) {
-      fail("Unable to create FileSet: " + e.getMessage());
-      throw new RuntimeException("fail failed?");
+    	throw new RuntimeException(e);
     }
   }
 

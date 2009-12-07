@@ -5,10 +5,11 @@ package org.nrg.dcm;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
@@ -60,10 +61,6 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
 
   private final SortedMap<Integer,String> tagToCol = new TreeMap<Integer,String>();
 
-  private final PreparedStatement qGetAllPaths;
-  private final PreparedStatement qAddColumn;
-
-
   /**
    * 
    */
@@ -90,7 +87,6 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
     createTable.append("TABLE ");
     createTable.append(tableName);
     createTable.append(" ( path VARCHAR PRIMARY KEY");
-    createTable.append(", ").append("completeMax INTEGER");
     for (final Map.Entry<Integer,String> me : tagToCol.entrySet()) {
       createTable.append(", ").append(me.getValue()).append(" VARCHAR");
     }
@@ -127,9 +123,6 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
     } finally {
       statement.close();
     }
-
-    qAddColumn = db.prepareStatement("ALTER TABLE " + tableName + " ADD COLUMN ? VARCHAR");
-    qGetAllPaths = db.prepareStatement("SELECT path FROM " + tableName);
 
     if ("true".equals(System.getProperty(PROP_RETAIN_DB))) {
       dbFiles = Collections.emptySet();
@@ -251,10 +244,14 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
    * @see org.nrg.dcm.DicomMetadataStore#remove(java.lang.Iterable)
    */
   public void remove(final Iterable<File> files) throws SQLException {
+	  final Iterator<File> fi = files.iterator();
+	  if (!fi.hasNext()) {
+		  return;
+	  }
       final StringBuilder sb = new StringBuilder("DELETE FROM ");
       sb.append(tableName);
       sb.append(" WHERE path IN (");
-      DicomUtils.join(new Utils.Mapper<File,String>() {
+      DicomUtils.join(sb, new Utils.Mapper<File,String>(fi) {
 	  public final String of(final File f) {
 	      return "'" + f.getPath() + "'";
 	  }
@@ -262,27 +259,33 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
       sb.append(")");
       final Statement s = db.createStatement();
       try {
-	  final int count = s.executeUpdate(sb.toString());
+ 	  final int count = s.executeUpdate(sb.toString());
 	  logger.trace("Removed " + count + " objects");
-      } finally {
+     } finally {
 	  s.close();
       }
   }
+ 
 
   /* (non-Javadoc)
    * @see org.nrg.dcm.DicomMetadataStore#getDataFiles()
    */
   public Set<File> getDataFiles() throws SQLException {
-    final ResultSet rs = qGetAllPaths.executeQuery();
-    try {
-      final Set<File> files = new LinkedHashSet<File>();
-      while (rs.next()) {
-        files.add(new File(rs.getString(1)));
-      }
-      return files;
-    } finally {
-      rs.close();
-    }
+	  final Statement s = db.createStatement();
+	  try {
+		  final ResultSet rs = s.executeQuery("SELECT path FROM " + tableName);
+		  try {
+			  final Set<File> files = new LinkedHashSet<File>();
+			  while (rs.next()) {
+				  files.add(new File(rs.getString(1)));
+			  }
+			  return files;
+		  } finally {
+			  rs.close();
+		  }
+	  } finally {
+		  s.close();
+	  }
   }
 
   /* (non-Javadoc)
@@ -299,15 +302,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
     
     final StringBuilder sb = new StringBuilder("SELECT path FROM ");
     sb.append(tableName);
-    sb.append(" WHERE ");
-    DicomUtils.join(sb,
-        new Utils.Mapper<Map.Entry<Integer,String>,String>(values.entrySet()) {
-      public String of(final Map.Entry<Integer,String> me) {
-        return String.format("%1$s='%2$s'", tagToCol.get(me.getKey()),
-            StringEscapeUtils.escapeSql(me.getValue()));
-      }
-    }.map(),
-    " AND ");
+    appendConstraints(sb, values);
 
     final Statement s = db.createStatement();
     try {
@@ -474,31 +469,49 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
   public Map<Integer,Set<String>> getUniqueValues(final Collection<Integer> tags,
       final Map<Integer,ConversionFailureException> failed)
       throws IOException,SQLException {
-    updateCache(tags, null);
-    final Map<Integer,Set<String>> values = new HashMap<Integer,Set<String>>();
-    try {
-      final Statement s = db.createStatement();
-      try {
-        for (final int tag : tags) {
-          final ResultSet rs = s.executeQuery(String.format("SELECT DISTINCT %1$s FROM %2$s",
-              tagToCol.get(tag), tableName));
-          try {
-            final Set<String> results = new HashSet<String>();
-            while (rs.next()) {
-              results.add(rs.getString(1));
-            }
-            values.put(tag, results);
-          } finally {
-            rs.close();
-          }
-        }
-        return values;
-      } finally {
-        s.close();
-      } 
-    } catch (SQLException e) {
-      throw new IOException("error accessing hsqldb: " + e.getMessage());
-    }
+	  final Map<Integer,String> constraints = Collections.emptyMap();
+	  return getUniqueValuesGiven(constraints, tags, failed);
+  }
+
+  /*
+   * (non-Javadoc)
+   * @see org.nrg.dcm.DicomMetadataStore#getUniqueValuesGiven(java.util.Map, java.util.Collection, java.util.Map)
+   */
+  public Map<Integer,Set<String>> getUniqueValuesGiven(Map<Integer,String> given,
+		  Collection<Integer> requested, Map<Integer,ConversionFailureException> failed)
+		  throws IOException,SQLException {
+	  if (requested.isEmpty()) {
+		  return Collections.emptyMap();
+	  }
+	  updateCache(requested, null);
+	  final StringBuilder sb = new StringBuilder("SELECT DISTINCT ");
+	  DicomUtils.join(sb, new Utils.Mapper<Integer,String>(requested) {
+		  public String of(final Integer tag) { return tagToCol.get(tag); }
+	  }, ",");
+	  sb.append(" FROM ").append(tableName);
+	  appendConstraints(sb, given);
+	  
+	  final Map<Integer,Set<String>> values = new TreeMap<Integer,Set<String>>();
+	  for (final int tag : requested) {
+		  values.put(tag, new LinkedHashSet<String>());
+	  }
+	  final Statement s = db.createStatement();
+	  try {
+		  final ResultSet rs = s.executeQuery(sb.toString());
+		  try {
+			  while (rs.next()) {
+				  int i = 0;
+				  for (final int tag : requested) {
+					  values.get(tag).add(rs.getString(++i));
+				  }
+			  }
+			  return values;
+		  } finally {
+			  rs.close();
+		  }
+	  } finally {
+		  s.close();
+	  }
   }
 
   public Map<File,Map<Integer,String>> getValuesForFilesMatching(final Collection<Integer> tags,
@@ -767,11 +780,16 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
     final String col = makeColumnName(tag);
     final String old = tagToCol.put(tag, col);
     if (null == old) {
-      synchronized (qAddColumn) {
-        qAddColumn.setString(1, col);
-        qAddColumn.executeUpdate();
-      }
-      return col;
+    	final StringBuilder sb = new StringBuilder("ALTER TABLE ");
+    	sb.append(tableName).append(" ADD COLUMN ");
+    	sb.append(col).append(" VARCHAR");
+    	final Statement s = db.createStatement();
+    	try {
+    		s.executeUpdate(sb.toString());
+    		return col;
+    	} finally {
+    		s.close();
+    	}
     } else {
       tagToCol.put(tag, old);
       return old;
@@ -874,5 +892,31 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
 
   private static String makeColumnName(final int tag) {
     return String.format("t%1$08x", tag);
+  }
+  
+  public void dumpTable(final PrintStream out) throws SQLException {
+	  final Statement s = db.createStatement();
+	  try {
+		  final ResultSet rs = s.executeQuery("SELECT * FROM " + tableName);
+		  try {
+			  final ResultSetMetaData md = rs.getMetaData();
+			  for (int i = 1; i <= md.getColumnCount(); i++) {
+				  out.print(md.getColumnLabel(i));
+				  out.print("\t");
+			  }
+			  out.println();
+			  while (rs.next()) {
+				  for (int i = 1; i <= md.getColumnCount(); i++) {
+					  out.print(rs.getString(i));
+					  out.print("\t");
+				  }
+				  out.println();
+			  }
+		  } finally {
+			  rs.close();
+		  }
+	  } finally {
+		  s.close();
+	  }
   }
 }

@@ -5,6 +5,7 @@ package org.nrg.dcm;
 
 import java.io.File;
 import java.io.IOException;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collection;
 import java.util.Map;
@@ -25,10 +26,9 @@ public interface DicomMetadataStore {
   
   void dispose();
   
-  void remove(Iterable<File> files) throws SQLException;
-  void remove(Map<Integer,String> constraints) throws SQLException;
-  
   Set<File> getDataFiles() throws SQLException;
+  Set<File> getFilesForValues(Map<Integer, String> values, Map<Integer,ConversionFailureException> failed)
+  throws IOException,SQLException;
   
   int getSize() throws SQLException;
   
@@ -50,6 +50,18 @@ public interface DicomMetadataStore {
       Map<Integer,ConversionFailureException> failed)
       throws IOException,SQLException;
   
+  Map<Integer,Set<String>> getUniqueValuesGiven(Map<Integer,String> given,
+		  Collection<Integer> requested, Map<Integer,ConversionFailureException> failed)
+		  throws IOException,SQLException;
+  
   Map<File,Map<Integer,String>> getValuesForFilesMatching(Collection<Integer> tags,
       Map<Integer,String> constraints) throws SQLException;
+  
+  void remove(Iterable<File> files) throws SQLException;
+  void remove(Map<Integer,String> constraints) throws SQLException;
+  
+  interface Operator {
+	  Set<Integer> getTags();
+	  void operate(ResultSet rs, File f, Map<Integer,String> values) throws Exception;
+  }
 }
