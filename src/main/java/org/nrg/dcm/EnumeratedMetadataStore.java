@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2009 Washington University
+ * Copyright (c) 2009,2010 Washington University
  */
 package org.nrg.dcm;
 
@@ -50,7 +50,9 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
   private static final String DBPREFIX = "org.nrg.dcm";
   private static final String DBSUFFIX = "-db";
   private static final String PROP_RETAIN_DB = "org.nrg.DicomDB.retain-db";
-  
+
+  private static final String CONSTRUCTOR_FAILED_SEARCHING = "Constructor failed during search for files";
+
   private static final Map<String,String> EMPTY_OPTIONS = Collections.emptyMap();
   private static final Map<Integer,String> UNCONSTRAINED = Collections.emptyMap();
 
@@ -138,12 +140,31 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
     }
 
     // findDataFiles() must come after DirectoryRecord factory configuration
-    findDataFiles(files, pn);
+    try {
+      findDataFiles(files, pn);
+    } catch (IOException e) {
+      logger.error(CONSTRUCTOR_FAILED_SEARCHING, e);
+      dispose();
+      throw e;
+    } catch (SQLException e) {
+      logger.error(CONSTRUCTOR_FAILED_SEARCHING, e);
+      dispose();
+      throw e;
+    } catch (Error e) {
+      logger.error(CONSTRUCTOR_FAILED_SEARCHING, e);
+      dispose();
+      throw e;
+    } catch (RuntimeException e) {
+      logger.error(CONSTRUCTOR_FAILED_SEARCHING, e);
+      dispose();
+      throw e;
+    }
+
     if (null != pn) {
       pn.close();
     }
   }
-  
+
   public EnumeratedMetadataStore(final Collection<File> files, final Iterable<Integer> tags)
   throws SQLException,IOException {
     this(files, tags, EMPTY_OPTIONS, null);
@@ -172,7 +193,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
       // TODO: can we verify this?
     }
   }
-  
+
   /*
    * (non-Javadoc)
    * @see org.nrg.dcm.DicomMetadataStore#add(java.io.File, org.dcm4che2.data.DicomObject)
@@ -186,7 +207,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
       s.close();
     }
   }
-  
+
   /* (non-Javadoc)
    * @see org.nrg.dcm.DicomMetadataStore#add(java.lang.Iterable, org.nrg.dcm.ProgressMonitorI)
    */
@@ -201,7 +222,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
   public void add(final Iterable<File> files) throws IOException, SQLException {
     findDataFiles(files, null);
   }
-  
+
   /*
    * (non-Javadoc)
    * @see org.nrg.dcm.DicomMetadataStore#dispose()
@@ -215,13 +236,20 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
         s.close();
       }
     } catch (SQLException e) {
-      logger.warn("Error shutting down datebase", e);
-    }
-    for (final File f : dbFiles) {
-      f.delete();
+      logger.warn("Error shutting down database", e);
+    } finally {
+      try {
+        db.close();
+      } catch (SQLException e) {
+        logger.warn("Error closing database", e);
+      } finally {
+        for (final File f : dbFiles) {
+          f.delete();
+        }       
+      }
     }
   }
-  
+
   /*
    * (non-Javadoc)
    * @see org.nrg.dcm.DicomMetadataStore#remove(java.util.Map)
@@ -238,54 +266,54 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
       s.close();
     }
   }
-  
+
   /*
    * (non-Javadoc)
    * @see org.nrg.dcm.DicomMetadataStore#remove(java.lang.Iterable)
    */
   public void remove(final Iterable<File> files) throws SQLException {
-	  final Iterator<File> fi = files.iterator();
-	  if (!fi.hasNext()) {
-		  return;
-	  }
-      final StringBuilder sb = new StringBuilder("DELETE FROM ");
-      sb.append(tableName);
-      sb.append(" WHERE path IN (");
-      DicomUtils.join(sb, new Utils.Mapper<File,String>(fi) {
-	  public final String of(final File f) {
-	      return "'" + f.getPath() + "'";
-	  }
-      }, ",");
-      sb.append(")");
-      final Statement s = db.createStatement();
-      try {
- 	  final int count = s.executeUpdate(sb.toString());
-	  logger.trace("Removed " + count + " objects");
-     } finally {
-	  s.close();
+    final Iterator<File> fi = files.iterator();
+    if (!fi.hasNext()) {
+      return;
+    }
+    final StringBuilder sb = new StringBuilder("DELETE FROM ");
+    sb.append(tableName);
+    sb.append(" WHERE path IN (");
+    DicomUtils.join(sb, new Utils.Mapper<File,String>(fi) {
+      public final String of(final File f) {
+        return "'" + f.getPath() + "'";
       }
+    }, ",");
+    sb.append(")");
+    final Statement s = db.createStatement();
+    try {
+      final int count = s.executeUpdate(sb.toString());
+      logger.trace("Removed " + count + " objects");
+    } finally {
+      s.close();
+    }
   }
- 
+
 
   /* (non-Javadoc)
    * @see org.nrg.dcm.DicomMetadataStore#getDataFiles()
    */
   public Set<File> getDataFiles() throws SQLException {
-	  final Statement s = db.createStatement();
-	  try {
-		  final ResultSet rs = s.executeQuery("SELECT path FROM " + tableName);
-		  try {
-			  final Set<File> files = new LinkedHashSet<File>();
-			  while (rs.next()) {
-				  files.add(new File(rs.getString(1)));
-			  }
-			  return files;
-		  } finally {
-			  rs.close();
-		  }
-	  } finally {
-		  s.close();
-	  }
+    final Statement s = db.createStatement();
+    try {
+      final ResultSet rs = s.executeQuery("SELECT path FROM " + tableName);
+      try {
+        final Set<File> files = new LinkedHashSet<File>();
+        while (rs.next()) {
+          files.add(new File(rs.getString(1)));
+        }
+        return files;
+      } finally {
+        rs.close();
+      }
+    } finally {
+      s.close();
+    }
   }
 
   /* (non-Javadoc)
@@ -299,7 +327,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
     }
 
     updateCache(values.keySet(), null);
-    
+
     final StringBuilder sb = new StringBuilder("SELECT path FROM ");
     sb.append(tableName);
     appendConstraints(sb, values);
@@ -350,7 +378,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
     final StringBuilder sb = new StringBuilder("SELECT DISTINCT sop_class_uid, transfer_syntax_uid FROM ");
     sb.append(tableName);
     appendConstraints(sb, constraints);
-   final Statement s = db.createStatement();
+    final Statement s = db.createStatement();
     try {
       final ResultSet rs = s.executeQuery(sb.toString());
       try {
@@ -469,8 +497,8 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
   public Map<Integer,Set<String>> getUniqueValues(final Collection<Integer> tags,
       final Map<Integer,ConversionFailureException> failed)
       throws IOException,SQLException {
-	  final Map<Integer,String> constraints = Collections.emptyMap();
-	  return getUniqueValuesGiven(constraints, tags, failed);
+    final Map<Integer,String> constraints = Collections.emptyMap();
+    return getUniqueValuesGiven(constraints, tags, failed);
   }
 
   /*
@@ -478,57 +506,57 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
    * @see org.nrg.dcm.DicomMetadataStore#getUniqueValuesGiven(java.util.Map, java.util.Collection, java.util.Map)
    */
   public Map<Integer,Set<String>> getUniqueValuesGiven(Map<Integer,String> given,
-		  Collection<Integer> requested, Map<Integer,ConversionFailureException> failed)
-		  throws IOException,SQLException {
-	  if (requested.isEmpty()) {
-		  return Collections.emptyMap();
-	  }
-	  updateCache(requested, null);
-	  final StringBuilder sb = new StringBuilder("SELECT DISTINCT ");
-	  DicomUtils.join(sb, new Utils.Mapper<Integer,String>(requested) {
-		  public String of(final Integer tag) { return tagToCol.get(tag); }
-	  }, ",");
-	  sb.append(" FROM ").append(tableName);
-	  appendConstraints(sb, given);
-	  
-	  final Map<Integer,Set<String>> values = new TreeMap<Integer,Set<String>>();
-	  for (final int tag : requested) {
-		  values.put(tag, new LinkedHashSet<String>());
-	  }
-	  final Statement s = db.createStatement();
-	  try {
-		  final ResultSet rs = s.executeQuery(sb.toString());
-		  try {
-			  while (rs.next()) {
-				  int i = 0;
-				  for (final int tag : requested) {
-					  values.get(tag).add(rs.getString(++i));
-				  }
-			  }
-			  return values;
-		  } finally {
-			  rs.close();
-		  }
-	  } finally {
-		  s.close();
-	  }
+      Collection<Integer> requested, Map<Integer,ConversionFailureException> failed)
+      throws IOException,SQLException {
+    if (requested.isEmpty()) {
+      return Collections.emptyMap();
+    }
+    updateCache(requested, null);
+    final StringBuilder sb = new StringBuilder("SELECT DISTINCT ");
+    DicomUtils.join(sb, new Utils.Mapper<Integer,String>(requested) {
+      public String of(final Integer tag) { return tagToCol.get(tag); }
+    }, ",");
+    sb.append(" FROM ").append(tableName);
+    appendConstraints(sb, given);
+
+    final Map<Integer,Set<String>> values = new TreeMap<Integer,Set<String>>();
+    for (final int tag : requested) {
+      values.put(tag, new LinkedHashSet<String>());
+    }
+    final Statement s = db.createStatement();
+    try {
+      final ResultSet rs = s.executeQuery(sb.toString());
+      try {
+        while (rs.next()) {
+          int i = 0;
+          for (final int tag : requested) {
+            values.get(tag).add(rs.getString(++i));
+          }
+        }
+        return values;
+      } finally {
+        rs.close();
+      }
+    } finally {
+      s.close();
+    }
   }
 
   public Map<File,Map<Integer,String>> getValuesForFilesMatching(final Collection<Integer> tags,
       final Map<Integer,String> constraints)
-  throws SQLException {
+      throws SQLException {
     // Make a local copy to protect against asynchronous changes
     final Collection<Integer> ts = Collections.unmodifiableCollection(new ArrayList<Integer>(tags));
-    
+
     updateCache(ts, null);
-    
+
     final StringBuilder sb = new StringBuilder("SELECT path");
     for (final Integer tag : ts) {
       sb.append(", ").append(tagToCol.get(tag));
     }
     sb.append(" FROM ").append(tableName);
     appendConstraints(sb, constraints);
-    
+
     final Statement s = db.createStatement();
     try {
       final ResultSet rs = s.executeQuery(sb.toString());
@@ -551,7 +579,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
     }
   }
 
- 
+
   /**
    * Appends a WHERE clause for the given value constraints to the given StringBuilder
    * @param sb destination for the WHERE clause
@@ -696,7 +724,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
       statement.close();
     }
   }
-  
+
   private String buildInsertStatement(final String path, final DataSetAttrs dsa) {
     final Map<String,String> assignments = new LinkedHashMap<String,String>();
     for (final Map.Entry<Integer,String> me : tagToCol.entrySet()) {
@@ -708,7 +736,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
         }
       } catch (ConversionFailureException skip) {}
     }
-    
+
     final StringBuilder sb = new StringBuilder("INSERT INTO ");
     sb.append(tableName);
     sb.append("(path");
@@ -760,7 +788,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
 
     return files;
   }
-  
+
   private synchronized void updateCache(final Collection<Integer> tags, final ProgressMonitorI pm)
   throws SQLException {
     final SortedSet<Integer> newTags = new TreeSet<Integer>();
@@ -780,22 +808,22 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
     final String col = makeColumnName(tag);
     final String old = tagToCol.put(tag, col);
     if (null == old) {
-    	final StringBuilder sb = new StringBuilder("ALTER TABLE ");
-    	sb.append(tableName).append(" ADD COLUMN ");
-    	sb.append(col).append(" VARCHAR");
-    	final Statement s = db.createStatement();
-    	try {
-    		s.executeUpdate(sb.toString());
-    		return col;
-    	} finally {
-    		s.close();
-    	}
+      final StringBuilder sb = new StringBuilder("ALTER TABLE ");
+      sb.append(tableName).append(" ADD COLUMN ");
+      sb.append(col).append(" VARCHAR");
+      final Statement s = db.createStatement();
+      try {
+        s.executeUpdate(sb.toString());
+        return col;
+      } finally {
+        s.close();
+      }
     } else {
       tagToCol.put(tag, old);
       return old;
     }
   }
-  
+
   private void addTableColumns(final Iterable<Integer> tags)
   throws SQLException {
     for (final Iterator<Integer> ti = tags.iterator(); ti.hasNext(); ) {
@@ -893,30 +921,30 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
   private static String makeColumnName(final int tag) {
     return String.format("t%1$08x", tag);
   }
-  
+
   public void dumpTable(final PrintStream out) throws SQLException {
-	  final Statement s = db.createStatement();
-	  try {
-		  final ResultSet rs = s.executeQuery("SELECT * FROM " + tableName);
-		  try {
-			  final ResultSetMetaData md = rs.getMetaData();
-			  for (int i = 1; i <= md.getColumnCount(); i++) {
-				  out.print(md.getColumnLabel(i));
-				  out.print("\t");
-			  }
-			  out.println();
-			  while (rs.next()) {
-				  for (int i = 1; i <= md.getColumnCount(); i++) {
-					  out.print(rs.getString(i));
-					  out.print("\t");
-				  }
-				  out.println();
-			  }
-		  } finally {
-			  rs.close();
-		  }
-	  } finally {
-		  s.close();
-	  }
+    final Statement s = db.createStatement();
+    try {
+      final ResultSet rs = s.executeQuery("SELECT * FROM " + tableName);
+      try {
+        final ResultSetMetaData md = rs.getMetaData();
+        for (int i = 1; i <= md.getColumnCount(); i++) {
+          out.print(md.getColumnLabel(i));
+          out.print("\t");
+        }
+        out.println();
+        while (rs.next()) {
+          for (int i = 1; i <= md.getColumnCount(); i++) {
+            out.print(rs.getString(i));
+            out.print("\t");
+          }
+          out.println();
+        }
+      } finally {
+        rs.close();
+      }
+    } finally {
+      s.close();
+    }
   }
 }
