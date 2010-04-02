@@ -20,7 +20,6 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,7 +38,7 @@ import org.dcm4che2.util.StringUtils;
 import org.nrg.attr.ConversionFailureException;
 
 /**
- * @author Kevin A. Archie <karchie@npg.wustl.edu>
+ * @author Kevin A. Archie <karchie@wustl.edu>
  *
  */
 public final class EnumeratedMetadataStore implements DicomMetadataStore {
@@ -52,6 +51,9 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
   private static final String PROP_RETAIN_DB = "org.nrg.DicomDB.retain-db";
 
   private static final String CONSTRUCTOR_FAILED_SEARCHING = "Constructor failed during search for files";
+
+  private static final String COMMIT = "COMMIT";
+  private static final String ROLLBACK = "ROLLBACK";
 
   private static final Map<String,String> EMPTY_OPTIONS = Collections.emptyMap();
   private static final Map<Integer,String> UNCONSTRAINED = Collections.emptyMap();
@@ -88,9 +90,9 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
     }
     createTable.append("TABLE ");
     createTable.append(tableName);
-    createTable.append(" ( path VARCHAR PRIMARY KEY");
+    createTable.append(" ( path VARCHAR(4096) PRIMARY KEY");
     for (final Map.Entry<Integer,String> me : tagToCol.entrySet()) {
-      createTable.append(", ").append(me.getValue()).append(" VARCHAR");
+      createTable.append(", ").append(me.getValue()).append(" VARCHAR(1024)");
     }
     createTable.append(" );");
 
@@ -116,6 +118,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
       throw new RuntimeException(e);
     }
     db = DriverManager.getConnection(sb.toString(), user, password);
+    db.setAutoCommit(false);
 
     final Statement statement = db.createStatement();
     try {
@@ -142,10 +145,6 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
     // findDataFiles() must come after DirectoryRecord factory configuration
     try {
       findDataFiles(files, pn);
-    } catch (IOException e) {
-      logger.error(CONSTRUCTOR_FAILED_SEARCHING, e);
-      dispose();
-      throw e;
     } catch (SQLException e) {
       logger.error(CONSTRUCTOR_FAILED_SEARCHING, e);
       dispose();
@@ -170,9 +169,13 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
     this(files, tags, EMPTY_OPTIONS, null);
   }
 
+  private static final class UserCanceledOperationException extends Exception {
+    private static final long serialVersionUID = 1L;
+  }
+
   /**
    * Uses the given Statement to add the given attributes from the given file
-   * to the store.
+   * to the store. Does NOT commit the change.
    * @param s SQL Statement
    * @param f DICOM file (must be canonical)
    * @param attrs attributes from the file
@@ -192,6 +195,29 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
       // most likely a multiple addition
       // TODO: can we verify this?
     }
+  }
+
+  private void add(final Statement s, final File f)
+  throws IOException,SQLException {
+    add(s, f, new DataSetAttrs(f, tagToCol.keySet()));
+  }
+
+  private int addAll(final Statement s, final Iterable<File> fs, final ProgressMonitorI pn, int progress)
+  throws UserCanceledOperationException,SQLException {
+    for (final File f : fs) {
+      if (null != pn && pn.isCanceled()) {
+        throw new UserCanceledOperationException();
+      }
+      try {
+        add(s, f, new DataSetAttrs(f, tagToCol.keySet()));
+      } catch (IOException e) {
+        logger.info("file " + f + " not cached", e);
+      }
+      if (null != pn) {
+        pn.setProgress(++progress);
+      }
+    }
+    return progress;
   }
 
   /*
@@ -261,6 +287,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
     final Statement s = db.createStatement();
     try {
       final int count = s.executeUpdate(sb.toString());
+      s.executeUpdate(COMMIT);
       logger.trace("Removed " + count + " objects");
     } finally {
       s.close();
@@ -288,6 +315,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
     final Statement s = db.createStatement();
     try {
       final int count = s.executeUpdate(sb.toString());
+      s.executeUpdate(COMMIT);
       logger.trace("Removed " + count + " objects");
     } finally {
       s.close();
@@ -607,121 +635,157 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
    * @throws IOException
    */
   private synchronized void findDataFiles(final Iterable<File> infiles, final ProgressMonitorI pn)
-  throws IOException,SQLException {
+  throws SQLException {
     final Set<File> directories = new LinkedHashSet<File>();
-    final List<File> files = new LinkedList<File>();
     int progress = 0;
+    int maxprogress = 0;
 
     if (pn != null && infiles instanceof Collection<?>) {
       pn.setMinimum(0);
-      pn.setMaximum(((Collection<File>)infiles).size());
+      pn.setMaximum(maxprogress += ((Collection<File>)infiles).size());
       pn.setProgress(progress);
       pn.setNote("Scanning directories...");    // TODO: localize
     }
 
-    for (final File file : infiles) {
-      final File cfile = file.getCanonicalFile();
-      if (cfile.isDirectory()) {
-        directories.add(cfile);
-        roots.add(cfile);
-      } else if (DICOMDIR.equals(cfile.getName())) {
-        // If this is a DICOMDIR, it indexes lots of files.
-        final DicomDirReader dcd = new DicomDirReader(cfile);
-        final File dir = cfile.getParentFile();
-        files.addAll(readFileSetRecords(dir, dcd, dcd.findFirstRootRecord()));
-        dcd.close();
-        roots.add(dir);
-      } else {
-        files.add(cfile);
-        roots.add(cfile.getParentFile());
-      }
-      if (pn != null) {
-        pn.setMaximum(directories.size() + files.size());
-        pn.setProgress(progress);
-      }
-    }
-
-    // Walk through the given directories and all their subdirectories.
-    // Because directories is a LinkedHashSet, the iterator is FIFO (like a Queue),
-    // but add()ing a directory that's already present doesn't add a second instance.
-    for (Iterator<File> di = directories.iterator(); di.hasNext(); ) {
-      final File dir = di.next();
-      di.remove();
-      assert dir.isDirectory();
-      assert dir.getPath().equals(dir.getCanonicalPath());  // we add only canonical paths
-
-      if (pn != null) {
-        pn.setNote(dir.getPath());
-      }
-
-      boolean dirsAdded = false;
-
-      final File dcmdir = new File(dir, DICOMDIR);
-      if (dcmdir.exists()) {
-        // If there's a DICOMDIR in this directory, assume that it indexes all files
-        // in this directory and its subdirectories.
-        final DicomDirReader dcd = new DicomDirReader(dcmdir);
-        files.addAll(readFileSetRecords(dir, dcd, dcd.findFirstRootRecord()));
-        dcd.close();
-      } else {
-        for (final File file : dir.listFiles()) {
-          final File cfile = file.getCanonicalFile();
-          if (file.isDirectory()) {
-            // Try not to follow symbolic links (this is an imperfect kludge)
-            if (cfile.getPath().equals(file.getAbsolutePath())) {
-              directories.add(cfile);
-              dirsAdded = true;
-            }
-          } else {
-            files.add(cfile);
-          }
-        }
-
-        if (pn != null) {
-          pn.setMaximum(directories.size() + files.size());
-          pn.setProgress(progress);
-        }
-
-        // If we've added any directories, need to rebuild the iterator.
-        if (dirsAdded) {
-          di = directories.iterator();
-        }
-      }
-    }
-
-    if (null != pn) {
-      pn.setMaximum(files.size());
-    }
-
-    final Statement statement = db.createStatement();
+    final Statement s = db.createStatement();
     try {
-      for (final File file : files) {
-        if (null != pn) {
-          if (pn.isCanceled()) {
-            return;
-          }
-          pn.setNote(file.getPath());
+      for (final File file : infiles) {
+        if (null != pn && pn.isCanceled()) {
+          throw new UserCanceledOperationException();
         }
-
-        assert !file.isDirectory();
-        assert file.getPath().equals(file.getCanonicalPath());  // we add only canonical paths
-
-        // Try reading the file as a DICOM object.
+        final File cfile;
         try {
-          add(statement, file, new DataSetAttrs(file, tagToCol.keySet()));
+          cfile = file.getCanonicalFile();
         } catch (IOException e) {
+          logger.debug("could not canonicalize " + file + ", skipping", e);
+          continue;
+        }
+        if (cfile.isDirectory()) {
+          directories.add(cfile);
+          if (pn != null) {
+            pn.setMaximum(++maxprogress);
+          }
+          roots.add(cfile);
+        } else if (DICOMDIR.equals(cfile.getName())) {
+          // If this is a DICOMDIR, it indexes lots of files.
+          try {
+            final DicomDirReader dcd = new DicomDirReader(cfile);
+            try {
+              final File dir = cfile.getParentFile();
+              final Collection<File> fs = readFileSetRecords(dir, dcd, dcd.findFirstRootRecord());
+              if (null != pn) {
+                pn.setMaximum(maxprogress += fs.size());
+              }
+              progress = addAll(s, fs, pn, progress);
+              roots.add(dir);
+            } finally {
+              dcd.close();
+            }
+          } catch (IOException e) {
+            logger.info("DICOMDIR processing failed for " + cfile, e);
+          }
+        } else {
+          try {
+            add(s, cfile);
+          } catch (IOException e) {
+            logger.info("file " + cfile + " not cached", e);
+          }
           if (null != pn) {
+            pn.setMaximum(++maxprogress);
             pn.setProgress(++progress);
           }
-          continue;   // not a DICOM object; move on to next file
-        }
-
-        if (pn != null) {
-          pn.setProgress(++progress);
+          roots.add(cfile.getParentFile());
         }
       }
+
+      // Walk through the given directories and all their subdirectories.
+      // Because directories is a LinkedHashSet, the iterator is FIFO (like a Queue),
+      // but add()ing a directory that's already present doesn't add a second instance.
+      for (Iterator<File> di = directories.iterator(); di.hasNext(); ) {
+        final File dir = di.next();
+        di.remove();
+        assert dir.isDirectory();
+        try {
+          assert dir.getPath().equals(dir.getCanonicalPath());  // we add only canonical paths
+        } catch (IOException e) {
+          logger.error("unable to test directory for canonical path", e);
+        }
+
+        if (null != pn) {
+          if (pn.isCanceled()) {
+            s.executeUpdate(ROLLBACK);
+            return;
+          }
+          pn.setProgress(++progress);
+          pn.setNote(dir.getPath());
+        }
+
+        boolean dirsAdded = false;
+
+        final File dcmdir = new File(dir, DICOMDIR);
+        if (dcmdir.exists()) {
+          // If there's a DICOMDIR in this directory, assume that it indexes all files
+          // in this directory and its subdirectories.
+          try {
+            final DicomDirReader dcd = new DicomDirReader(dcmdir);
+            try {
+              final Collection<File> fs = readFileSetRecords(dir, dcd, dcd.findFirstRootRecord());
+              if (pn != null) {
+                pn.setMaximum(maxprogress += fs.size());
+              }
+              progress = addAll(s, fs, pn, progress);
+            } finally {
+              dcd.close();
+            }
+          } catch (IOException e) {
+            logger.info("DICOMDIR processing failed for " + dcmdir, e);
+          }
+        } else {
+          for (final File file : dir.listFiles()) {
+            try {
+              final File cfile = file.getCanonicalFile();
+              if (file.isDirectory()) {
+                // Try not to follow symbolic links (this is an imperfect kludge)
+                if (cfile.getPath().equals(file.getAbsolutePath())) {
+                  directories.add(cfile);
+                  if (null != pn) {
+                    pn.setMaximum(++maxprogress);
+                  }
+                  dirsAdded = true;
+                }
+              } else {
+                add(s, cfile);
+              }
+            } catch (IOException ignore) {
+            } finally {
+              if (pn != null) {
+                pn.setProgress(++progress);
+              }
+            }
+          }
+
+          // If we've added any directories, need to rebuild the iterator.
+          if (dirsAdded) {
+            di = directories.iterator();
+          }
+        }
+      }
+
+      // Finished without user cancel or exception; commit the db changes
+      s.execute(COMMIT);
+    } catch (UserCanceledOperationException e) {
+      s.execute(ROLLBACK);
+    } catch (SQLException e) {
+      s.execute(ROLLBACK);
+      throw e;
+    } catch (RuntimeException e) {
+      s.execute(ROLLBACK);
+      throw e;
+    } catch (Error e) {
+      s.execute(ROLLBACK);
+      throw e;
     } finally {
-      statement.close();
+      s.close();
     }
   }
 
@@ -810,10 +874,11 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
     if (null == old) {
       final StringBuilder sb = new StringBuilder("ALTER TABLE ");
       sb.append(tableName).append(" ADD COLUMN ");
-      sb.append(col).append(" VARCHAR");
+      sb.append(col).append(" VARCHAR(2048)");
       final Statement s = db.createStatement();
       try {
         s.executeUpdate(sb.toString());
+        s.executeUpdate(COMMIT);
         return col;
       } finally {
         s.close();
@@ -889,6 +954,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
         final String insert = buildUpdateStatement(f.getPath(), attrs);
         if (null != insert) {
           final int updated = s.executeUpdate(insert);
+          s.executeUpdate(COMMIT);
           assert 1 == updated;
         }
         if (null != pm) {
