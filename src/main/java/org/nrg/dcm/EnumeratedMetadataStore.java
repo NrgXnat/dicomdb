@@ -29,13 +29,14 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 import org.apache.commons.lang.StringEscapeUtils;
-import org.apache.log4j.Logger;
 import org.dcm4che2.data.DicomObject;
 import org.dcm4che2.data.Tag;
 import org.dcm4che2.media.DicomDirReader;
 import org.dcm4che2.net.TransferCapability;
 import org.dcm4che2.util.StringUtils;
 import org.nrg.attr.ConversionFailureException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * @author Kevin A. Archie <karchie@wustl.edu>
@@ -58,7 +59,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
   private static final Map<String,String> EMPTY_OPTIONS = Collections.emptyMap();
   private static final Map<Integer,String> UNCONSTRAINED = Collections.emptyMap();
 
-  private final Logger logger = Logger.getLogger(EnumeratedMetadataStore.class);
+  private final Logger logger = LoggerFactory.getLogger(EnumeratedMetadataStore.class);
   private final Connection db;
   private final Collection<File> dbFiles;
   private final Collection<File> roots;

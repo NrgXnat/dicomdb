@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2006,2008-2009 Washington University
+ * Copyright (c) 2006,2008-2010 Washington University
  */
 package org.nrg.dcm;
 
@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.lang.String;
 
-import org.apache.log4j.Logger;
 import org.nrg.attr.AbstractAttrAdapter;
 import org.nrg.attr.ExtAttrDef;
 import org.nrg.attr.ExtAttrException;
@@ -23,18 +22,20 @@ import org.nrg.attr.NoUniqueValueException;
 import org.nrg.attr.ReadableAttrDefSet;
 import org.nrg.attr.ConversionFailureException;
 import org.nrg.attr.ExtAttrDef.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * For a given FileSet, generates external attributes from the corresponding
  * DICOM fields.
  * 
- * @author Kevin A. Archie <karchie@npg.wustl.edu>
+ * @author Kevin A. Archie <karchie@wustl.edu>
  *
  */
 public class AttrAdapter extends AbstractAttrAdapter<Integer,String> {
   private static final Map<Integer,String> EMPTY_CONTEXT = Collections.emptyMap();
   
-  private final Logger logger = Logger.getLogger(AttrAdapter.class);
+  private final Logger logger = LoggerFactory.getLogger(AttrAdapter.class);
   private final DicomMetadataStore store;
   private final Map<Integer,String> context;
   
@@ -95,7 +96,7 @@ public class AttrAdapter extends AbstractAttrAdapter<Integer,String> {
             // TODO: export this failure
             final StringBuilder sb = new StringBuilder("Unable to build attribute ");
             sb.append(ea).append(" from file ").append(fme.getKey());
-            logger.warn(sb, e);
+            logger.warn(sb.toString(), e);
           }
         }
       }
