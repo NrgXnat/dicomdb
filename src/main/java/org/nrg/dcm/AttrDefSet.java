@@ -1,11 +1,25 @@
 /**
- * $Id: AttrDefSet.java,v 1.2 2007/08/08 20:04:18 karchie Exp $
+ * Copyright (c) 2007,2010 Washington University
  */
 package org.nrg.dcm;
 
+import org.nrg.attr.ReadableAttrDefSet;
+
 /**
  * Describes a group of external attributes and their conversions from DICOM fields
- * @author Kevin A. Archie <karchie@npg.wustl.edu>
+ * @author Kevin A. Archie <karchie@wustl.edu>
  *
  */
-public final class AttrDefSet extends org.nrg.attr.AttrDefSet<Integer,String> {}
+public final class AttrDefSet extends org.nrg.attr.AttrDefSet<DicomAttributeIndex,String> {
+	public AttrDefSet() {
+		super(new DicomAttributeIndex.Comparator());
+	}
+	
+	public AttrDefSet(ReadableAttrDefSet<DicomAttributeIndex,String> attrs) {
+		super(new DicomAttributeIndex.Comparator(), attrs);
+	}
+	
+	public void add(final String name, final int tag) {
+		super.add(name, new FixedDicomAttributeIndex(tag));
+	}
+}
