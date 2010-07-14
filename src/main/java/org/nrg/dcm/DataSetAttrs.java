@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2006-2009 Washington University
+ * Copyright (c) 2006-2010 Washington University
  */
 package org.nrg.dcm;
 
@@ -23,9 +23,12 @@ import org.dcm4che2.util.TagUtils;
 
 import org.nrg.attr.ConversionFailureException;
 
+import com.google.common.base.Function;
+import com.google.common.collect.Iterables;
+
 /**
  * Manages reading DICOM files and retrieving attribute values.
- * @author Kevin A. Archie <karchie@npg.wustl.edu>
+ * @author Kevin A. Archie <karchie@wustl.edu>
  *
  */
 public final class DataSetAttrs implements Iterable<Integer> {
@@ -73,11 +76,11 @@ public final class DataSetAttrs implements Iterable<Integer> {
    * @see java.lang.Object#toString()
    */
   public String toString() {
-    final StringBuilder sb = new StringBuilder(super.toString());
-    sb.append(new Utils.Mapper<Integer,String>(tagSet) {
-      protected String of(Integer i) { return TagUtils.toString(i); }
-    }.map());
-    return sb.toString();
+      final StringBuilder sb = new StringBuilder(super.toString());
+      sb.append(Iterables.transform(tagSet, new Function<Integer,String>() {
+	  public String apply(Integer i) { return TagUtils.toString(i); }
+      }));
+      return sb.toString();
   }
 
 
