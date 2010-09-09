@@ -3,6 +3,9 @@
   <modelVersion>4.0.0</modelVersion>
   <issueManagement>
   </issueManagement>
+  <scm>
+  	<url>http://hg.xnat.org/dicomdb</url>
+  </scm>
   <build>
     <plugins>
       <plugin>
@@ -32,7 +35,7 @@
   <artifactId>DicomDB</artifactId>
   <packaging>jar</packaging>
   <name>DicomDB</name>
-  <version>2.0</version>
+  <version>2.0.0</version>
   <description>Backing database for managing DICOM metadata from multiple files</description>
   <url>http://nrg.wustl.edu</url>
   <repositories>
@@ -51,12 +54,12 @@
     <dependency>
       <groupId>org.nrg</groupId>
       <artifactId>ExtAttr</artifactId>
-      <version>1.5.1-SNAPSHOT</version>
+      <version>1.5.1</version>
     </dependency>
     <dependency>
       <groupId>org.nrg</groupId>
       <artifactId>DicomUtils</artifactId>
-      <version>[1.0,)</version>
+      <version>1.1.0</version>
     </dependency>
     <dependency>
       <groupId>hsqldb</groupId>
