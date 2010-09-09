@@ -766,7 +766,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
 				final File cfile = file.getCanonicalFile();
 				if (file.isDirectory()) {
 				    // Don't follow symbolic links to directories
-				    if (cfile.getParent().equals(dir)) {
+				    if (cfile.getParentFile().equals(dir)) {
 					directories.add(cfile);
 					if (null != pn) {
 					    pn.setMaximum(++maxprogress);
