@@ -81,35 +81,6 @@ public class AttrDefSetTest {
 		assertEquals(4, a3.getNativeAttrs().size());
 	}
 
-	@Test
-	public final void testRemoveString() {
-		AttrDefSet a1 = new AttrDefSet();
-		a1.add("foo", new FixedDicomAttributeIndex(1));
-		a1.add("bar", new FixedDicomAttributeIndex(2));
-		a1.add("baz", new FixedDicomAttributeIndex(3));
-		assertEquals(3, a1.getNativeAttrs().size());
-		assertEquals(1, a1.remove("bar"));
-		for (ExtAttrDef<DicomAttributeIndex,String> ea : a1)
-			assertFalse(ea.getName().equals("bar"));
-		assertEquals(0, a1.remove("bar"));
-	}
-
-	@Test
-	public final void testRemoveInt() {
-		AttrDefSet a1 = new AttrDefSet();
-		a1.add("foo", new FixedDicomAttributeIndex(1));
-		a1.add("bar", new FixedDicomAttributeIndex(2));
-		a1.add("baz", new FixedDicomAttributeIndex(3));
-		a1.add("yak", new FixedDicomAttributeIndex(2));
-		assertEquals(3, a1.getNativeAttrs().size());
-		a1.remove(new FixedDicomAttributeIndex(2));
-		assertEquals(2, a1.getNativeAttrs().size());
-		for (ExtAttrDef<DicomAttributeIndex,String> ea : a1) {
-			assertFalse(ea.getAttrs().contains(new FixedDicomAttributeIndex(2)));
-			assertFalse(ea.getName().equals("bar"));
-			assertFalse(ea.getName().equals("yak"));
-		}
-	}
 
 	@Test
 	public final void testIterator() {
@@ -137,22 +108,6 @@ public class AttrDefSetTest {
 		assertEquals(0, names.size());
 	}
 
-	@Test
-	public final void testGetExtAttrDef() {
-		String[] namea = {"foo", "bar", "baz", "yak"};
-		assert namea.length > 0;
-
-		AttrDefSet a = new AttrDefSet();
-		for (int i = 0; i < namea.length; i++)
-			a.add(namea[i], new FixedDicomAttributeIndex(i));
-		assertEquals(namea.length, a.getNativeAttrs().size());
-
-		for (int i = 0; i < namea.length; i++) {
-			ExtAttrDef<DicomAttributeIndex,String> ea = a.getExtAttrDef(namea[i]);
-			assertNotNull(ea);
-			assertEquals(namea[i], ea.getName());
-		}
-	}
 
 	@Test
 	public final void testgetNativeAttrs() {

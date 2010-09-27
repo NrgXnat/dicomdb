@@ -12,15 +12,11 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -79,12 +75,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
 	private final Collection<File> dbFiles;
 	private final Collection<File> roots;
 
-	private final GetSet<DicomAttributeIndex> columns = new GetSet<DicomAttributeIndex>(new TreeMap<DicomAttributeIndex,DicomAttributeIndex>(
-			new Comparator<DicomAttributeIndex>() {
-				public int compare(DicomAttributeIndex i0, DicomAttributeIndex i1) {
-					return i0.getColumnName().compareTo(i1.getColumnName());
-				}
-			}));
+	private final GetSet<DicomAttributeIndex> columns;
 
 	/**
 	 * 
@@ -92,7 +83,16 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
 	public EnumeratedMetadataStore(final Collection<File> files, final Collection<DicomAttributeIndex> indices,
 			final Map<String,String> options, final ProgressMonitorI pn)
 	throws IOException,SQLException {
-		roots = new ArrayList<File>(files);
+		roots = Lists.newArrayList(files);
+
+		columns = new GetSet<DicomAttributeIndex>(
+				new TreeMap<DicomAttributeIndex,DicomAttributeIndex>(
+						new Comparator<DicomAttributeIndex>() {
+							public int compare(DicomAttributeIndex i0, DicomAttributeIndex i1) {
+								return i0.getColumnName().compareTo(i1.getColumnName());
+							}
+						}))
+						;
 
 		columns.add(SOPClassUID);
 		columns.add(TransferSyntaxUID);
@@ -446,7 +446,11 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
 			Iterable<File> files) throws SQLException {
 		final StringBuilder sb = new StringBuilder("SELECT DISTINCT SOPClassUID, TransferSyntaxUID FROM ");
 		sb.append(tableName).append(" WHERE path IN ('");
-		DicomUtils.join(sb, files, "','");
+		Joiner.on("','").appendTo(sb, Iterables.transform(files, new Function<File,String>() {
+			public String apply(final File f) {
+				return f.getPath();
+			}
+		}));
 		sb.append("')");
 
 		final Statement s = db.createStatement();
@@ -487,7 +491,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
 		dependencies.addAll(given.keySet());
 		updateCache(dependencies, null);
 
-		final List<DicomAttributeIndex> req = new ArrayList<DicomAttributeIndex>(requested);
+		final List<DicomAttributeIndex> req = Lists.newArrayList(requested);
 		StringBuilder sb = new StringBuilder("SELECT DISTINCT ");
 		final Joiner joiner = Joiner.on(", ");
 		joiner.appendTo(sb, Iterables.transform(req,
@@ -501,13 +505,13 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
 		sb.append(tableName);
 		appendConstraints(sb, given);
 
-		final Set<Map<DicomAttributeIndex,String>> combs = new HashSet<Map<DicomAttributeIndex,String>>();
+		final Set<Map<DicomAttributeIndex,String>> combs = Sets.newHashSet();
 		final Statement s = db.createStatement();
 		try {
 			final ResultSet rs = s.executeQuery(sb.toString());
 			try {
 				while (rs.next()) {
-					final Map<DicomAttributeIndex,String> vals = new HashMap<DicomAttributeIndex,String>();
+					final Map<DicomAttributeIndex,String> vals = Maps.newHashMap();
 					int i = 1;
 					for (final DicomAttributeIndex index : req) {
 						final String val = rs.getString(i++);
@@ -532,7 +536,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
 	 */
 	public Set<String> getUniqueValues(final DicomAttributeIndex index)
 	throws ConversionFailureException,IOException,SQLException {
-		final Map<DicomAttributeIndex,ConversionFailureException> failed = new HashMap<DicomAttributeIndex,ConversionFailureException>();
+		final Map<DicomAttributeIndex,ConversionFailureException> failed = Maps.newHashMap();
 		final SetMultimap<DicomAttributeIndex,String> values = getUniqueValues(Collections.singleton(index), failed);
 		if (failed.isEmpty()) {
 			return values.get(index);
@@ -735,6 +739,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
 					assert dir.getPath().equals(dir.getCanonicalPath());  // we add only canonical paths
 				} catch (IOException e) {
 					logger.error("unable to test directory for canonical path", e);
+					throw new AssertionError(e);
 				}
 
 				if (null != pn) {
@@ -767,32 +772,37 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
 						logger.info("DICOMDIR processing failed for " + dcmdir, e);
 					}
 				} else {
-					for (final File file : dir.listFiles()) {
-						try {
-							final File cfile = file.getCanonicalFile();
-							if (file.isDirectory()) {
-								// Try not to follow symbolic links (this is an imperfect kludge)
-								if (cfile.getPath().equals(file.getAbsolutePath())) {
-									directories.add(cfile);
-									if (null != pn) {
-										pn.setMaximum(++maxprogress);
+					final File[] contents = dir.listFiles();
+					if (null == contents) {
+						logger.error("Unable to list contents of {}", dir);
+					} else {
+						for (final File file : contents) {
+							try {
+								final File cfile = file.getCanonicalFile();
+								if (file.isDirectory()) {
+									// Try not to follow symbolic links (this is an imperfect kludge)
+									if (cfile.getPath().equals(file.getAbsolutePath())) {
+										directories.add(cfile);
+										if (null != pn) {
+											pn.setMaximum(++maxprogress);
+										}
+										dirsAdded = true;
 									}
-									dirsAdded = true;
+								} else {
+									add(s, cfile);
 								}
-							} else {
-								add(s, cfile);
-							}
-						} catch (IOException ignore) {
-						} finally {
-							if (pn != null) {
-								pn.setProgress(++progress);
+							} catch (IOException ignore) {
+							} finally {
+								if (pn != null) {
+									pn.setProgress(++progress);
+								}
 							}
 						}
-					}
 
-					// If we've added any directories, need to rebuild the iterator.
-					if (dirsAdded) {
-						di = directories.iterator();
+						// If we've added any directories, need to rebuild the iterator.
+						if (dirsAdded) {
+							di = directories.iterator();
+						}
 					}
 				}
 			}
@@ -848,7 +858,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
 	private synchronized Collection<File> readFileSetRecords(final File dir, final DicomDirReader dcd,
 			final DicomObject fsRecord)
 			throws IOException {
-		final List<File> files = new ArrayList<File>();
+		final List<File> files = Lists.newArrayList();
 
 		for (DicomObject r = fsRecord; r != null; r = dcd.findNextSiblingRecord(r)) try {
 			if (r.contains(Tag.ReferencedFileID)) {
@@ -927,7 +937,6 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
 			final StringBuilder sb = new StringBuilder("UPDATE ");
 			sb.append(tableName).append(" SET ");
 			Joiner.on(", ").appendTo(sb, assignments);
-			DicomUtils.join(sb, assignments, ", ");
 			sb.append(" WHERE path='");
 			sb.append(StringEscapeUtils.escapeSql(path));
 			sb.append("';");
@@ -985,7 +994,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
 
 	private static TransferCapability[] extractTransferCapabilities(final String role, final ResultSet rs)
 	throws SQLException {
-		final Map<String,Set<String>> tcmap = new LinkedHashMap<String,Set<String>>();
+		final Map<String,Set<String>> tcmap = Maps.newLinkedHashMap();
 		while (rs.next()) {
 			final String scuid = rs.getString(1);
 			if (!tcmap.containsKey(scuid)) {
@@ -993,7 +1002,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore {
 			}
 			tcmap.get(scuid).add(rs.getString(2));
 		}
-		final List<TransferCapability> tcs = new ArrayList<TransferCapability>();
+		final List<TransferCapability> tcs = Lists.newArrayList();
 		for (Map.Entry<String,Set<String>> e : tcmap.entrySet()) {
 			tcs.add(new TransferCapability(e.getKey(), e.getValue().toArray(new String[0]), role));
 		}
