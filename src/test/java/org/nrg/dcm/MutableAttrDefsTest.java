@@ -21,10 +21,10 @@ import org.nrg.attr.ExtAttrDef;
  *
  */
 @SuppressWarnings("unchecked")
-public class AttrDefSetTest {
+public class MutableAttrDefsTest {
 	@Test
 	public final void testAddExtAttrDef() {
-		AttrDefSet a = new AttrDefSet();
+		MutableAttrDefs a = new MutableAttrDefs();
 		int count = 0;
 		for (@SuppressWarnings("unused") ExtAttrDef<DicomAttributeIndex,String> ea : a)
 			count++;
@@ -50,7 +50,7 @@ public class AttrDefSetTest {
 
 	@Test
 	public final void testAddStringInt() {
-		AttrDefSet a = new AttrDefSet();
+		MutableAttrDefs a = new MutableAttrDefs();
 		int count = 0;
 		for (@SuppressWarnings("unused") ExtAttrDef<DicomAttributeIndex,String> ea : a)
 			count++;
@@ -66,8 +66,8 @@ public class AttrDefSetTest {
 
 	@Test
 	public final void testAddReadableAttrDefSetArray() {
-		AttrDefSet a1 = new AttrDefSet();
-		AttrDefSet a2 = new AttrDefSet();
+		MutableAttrDefs a1 = new MutableAttrDefs();
+		MutableAttrDefs a2 = new MutableAttrDefs();
 		a2.add("foo", new FixedDicomAttributeIndex(1));
 		a2.add("bar", new FixedDicomAttributeIndex(2));
 		a2.add("baz", new FixedDicomAttributeIndex(3));
@@ -75,7 +75,7 @@ public class AttrDefSetTest {
 		a1.add(a2);
 		assertEquals(3, a1.getNativeAttrs().size());
 
-		AttrDefSet a3 = new AttrDefSet();
+		MutableAttrDefs a3 = new MutableAttrDefs();
 		a3.add("ack", new FixedDicomAttributeIndex(4));
 		a3.add(a2);
 		assertEquals(4, a3.getNativeAttrs().size());
@@ -90,7 +90,7 @@ public class AttrDefSetTest {
 		Set<String> names = new HashSet<String>(Arrays.asList(namea));
 		assert namea.length == names.size();
 
-		AttrDefSet a = new AttrDefSet();
+		MutableAttrDefs a = new MutableAttrDefs();
 		for (int i = 0; i < namea.length; i++)
 			a.add(namea[i], new FixedDicomAttributeIndex(i));
 		assertEquals(namea.length, a.getNativeAttrs().size());
@@ -114,7 +114,7 @@ public class AttrDefSetTest {
 		String[] namea = {"foo", "bar", "baz", "yak"};
 		assert namea.length > 0;
 
-		AttrDefSet a = new AttrDefSet();
+		MutableAttrDefs a = new MutableAttrDefs();
 		for (int i = 0; i < namea.length; i++)
 			a.add(namea[i], new FixedDicomAttributeIndex(i));
 		assertEquals(namea.length, a.getNativeAttrs().size());

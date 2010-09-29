@@ -3,19 +3,19 @@
  */
 package org.nrg.dcm;
 
-import org.nrg.attr.ReadableAttrDefSet;
 
 /**
  * Describes a group of external attributes and their conversions from DICOM fields
  * @author Kevin A. Archie <karchie@wustl.edu>
  *
  */
-public final class AttrDefSet extends org.nrg.attr.AttrDefSet<DicomAttributeIndex,String> {
-	public AttrDefSet() {
+public final class MutableAttrDefs
+extends org.nrg.attr.MutableAttrDefs<DicomAttributeIndex,String> implements AttrDefs {
+	public MutableAttrDefs() {
 		super(new DicomAttributeIndex.Comparator());
 	}
 	
-	public AttrDefSet(ReadableAttrDefSet<DicomAttributeIndex,String> attrs) {
+	public MutableAttrDefs(final AttrDefs attrs) {
 		super(new DicomAttributeIndex.Comparator(), attrs);
 	}
 	

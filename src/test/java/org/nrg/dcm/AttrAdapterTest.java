@@ -68,7 +68,7 @@ public class AttrAdapterTest {
 
 	@Test
 	public final void testAddSet() {
-		AttrDefSet attrSet = new AttrDefSet();
+		MutableAttrDefs attrSet = new MutableAttrDefs();
 		attrSet.add("foo:bar", new FixedDicomAttributeIndex(0));
 		attrSet.add("bar:baz", new FixedDicomAttributeIndex(1));
 		AttrAdapter aa = new AttrAdapter(fs);
