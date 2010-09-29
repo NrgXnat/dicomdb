@@ -17,7 +17,6 @@ import org.nrg.attr.ExtAttrDef;
 import org.nrg.attr.ExtAttrException;
 import org.nrg.attr.ExtAttrValue;
 import org.nrg.attr.NoUniqueValueException;
-import org.nrg.attr.AttrDefs;
 import org.nrg.attr.ConversionFailureException;
 import org.nrg.attr.ExtAttrDef.Optional;
 import org.slf4j.Logger;
@@ -41,7 +40,7 @@ public class AttrAdapter extends AbstractAttrAdapter<DicomAttributeIndex,String>
 	private final Map<DicomAttributeIndex,String> context;
 
 	public AttrAdapter(final DicomMetadataStore store, final Map<DicomAttributeIndex,String> context,
-			final AttrDefs<DicomAttributeIndex,String>...attrs) {
+			final AttrDefs...attrs) {
 		super(new MutableAttrDefs(), attrs);
 		this.store = store;
 		this.context = Collections.unmodifiableMap(new LinkedHashMap<DicomAttributeIndex,String>(context));
@@ -52,7 +51,7 @@ public class AttrAdapter extends AbstractAttrAdapter<DicomAttributeIndex,String>
 	 * @param store DICOM FileSet
 	 * @param attrs AttributeSets for conversion
 	 */
-	public AttrAdapter(final DicomMetadataStore fs, final AttrDefs<DicomAttributeIndex,String>...attrs) {
+	public AttrAdapter(final DicomMetadataStore fs, final AttrDefs...attrs) {
 		this(fs, EMPTY_CONTEXT, attrs);
 	}
 
