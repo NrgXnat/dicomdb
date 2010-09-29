@@ -6,11 +6,9 @@ package org.nrg.dcm;
 import java.io.File;
 import java.io.IOException;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.lang.String;
 
@@ -24,6 +22,9 @@ import org.nrg.attr.ConversionFailureException;
 import org.nrg.attr.ExtAttrDef.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import com.google.common.collect.ArrayListMultimap;
+import com.google.common.collect.ListMultimap;
 
 /**
  * For a given FileSet, generates external attributes from the corresponding
@@ -79,16 +80,14 @@ public class AttrAdapter extends AbstractAttrAdapter<DicomAttributeIndex,String>
 	 * @throws NoUniqueValueException
 	 * @throws ExtAttrConversionException
 	 */
-	public Map<File,List<ExtAttrValue>> getValuesForFiles()
+	public ListMultimap<File,ExtAttrValue> getValuesForFiles()
 	throws IOException,SQLException {
-		final Map<File,List<ExtAttrValue>> values = new LinkedHashMap<File,List<ExtAttrValue>>();    
+		final ListMultimap<File,ExtAttrValue> values = ArrayListMultimap.create();  
 		for (final Map.Entry<File,Map<DicomAttributeIndex,String>> fme
 				: store.getValuesForFilesMatching(getDefs().getNativeAttrs(), context).entrySet()) {
-			final List<ExtAttrValue> fvs = new ArrayList<ExtAttrValue>();
-			values.put(fme.getKey(), fvs);
 			for (final ExtAttrDef<DicomAttributeIndex,String> ea : getDefs()) {
 				try {
-					fvs.add(ea.convert(fme.getValue()));
+					values.put(fme.getKey(), ea.convert(fme.getValue()));
 				} catch (ConversionFailureException e) {
 					if (ea instanceof Optional) {
 						// no problem for this attribute to be undefined
