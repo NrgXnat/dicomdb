@@ -14,6 +14,7 @@ import java.util.Set;
 import org.dcm4che2.data.DicomObject;
 import org.dcm4che2.net.TransferCapability;
 import org.nrg.attr.ConversionFailureException;
+import org.nrg.progress.ProgressMonitorI;
 
 import com.google.common.collect.SetMultimap;
 

@@ -109,7 +109,7 @@ public class EnumeratedMetadataStoreTest {
 	throws IOException,SQLException {
 		// TODO: test options, progress monitor
 		final Map<String,String> options = Collections.emptyMap();
-		final DicomMetadataStore store = new EnumeratedMetadataStore(Collections.singleton(tempdir),
+		final DicomMetadataStore store = new EnumeratedMetadataStore(Arrays.asList(tempdir),
 				TAGS, options, null);
 		assertEquals(filenames.length, store.getSize());
 	}
@@ -117,13 +117,13 @@ public class EnumeratedMetadataStoreTest {
 	@Test
 	public void testEnumeratedMetadataStoreCollectionOfFileIterableOfInteger()
 	throws IOException,SQLException {
-		final DicomMetadataStore store = new EnumeratedMetadataStore(Collections.singleton(tempdir), TAGS);
+		final DicomMetadataStore store = new EnumeratedMetadataStore(Arrays.asList(tempdir), TAGS);
 		assertEquals(filenames.length, store.getSize());
 	}
 
 	@Test
 	public void testAddFileDicomObject() throws IOException,SQLException {
-		final DicomMetadataStore store = new EnumeratedMetadataStore(Collections.singleton(tempdir), TAGS);
+		final DicomMetadataStore store = new EnumeratedMetadataStore(Arrays.asList(tempdir), TAGS);
 		assertEquals(filenames.length, store.getSize());
 
 		final File f = new File(fsdir, otherFilenames[0]);
@@ -136,7 +136,7 @@ public class EnumeratedMetadataStoreTest {
 	@Test
 	public void testAddIterableOfFileProgressMonitorI()
 	throws IOException,SQLException {
-		final DicomMetadataStore store = new EnumeratedMetadataStore(Collections.singleton(tempdir), TAGS);
+		final DicomMetadataStore store = new EnumeratedMetadataStore(Arrays.asList(tempdir), TAGS);
 		assertEquals(filenames.length, store.getSize());
 
 		// TODO: actually test the progress monitor
@@ -147,7 +147,7 @@ public class EnumeratedMetadataStoreTest {
 	@Test
 	public void testAddIterableOfFile()
 	throws IOException,SQLException {
-		final DicomMetadataStore store = new EnumeratedMetadataStore(Collections.singleton(tempdir), TAGS);
+		final DicomMetadataStore store = new EnumeratedMetadataStore(Arrays.asList(tempdir), TAGS);
 		assertEquals(filenames.length, store.getSize());
 
 		store.add(otherFiles);
@@ -157,7 +157,7 @@ public class EnumeratedMetadataStoreTest {
 
 	@Test
 	public void testDispose() throws IOException,SQLException {
-		final DicomMetadataStore store = new EnumeratedMetadataStore(Collections.singleton(tempdir), TAGS);
+		final DicomMetadataStore store = new EnumeratedMetadataStore(Arrays.asList(tempdir), TAGS);
 		assertEquals(filenames.length, store.getSize());
 
 		store.dispose();
@@ -169,7 +169,7 @@ public class EnumeratedMetadataStoreTest {
 
 	@Test
 	public void testRemoveMapOfIntegerString() throws IOException,SQLException {
-		final DicomMetadataStore store = new EnumeratedMetadataStore(Collections.singleton(tempdir), TAGS);
+		final DicomMetadataStore store = new EnumeratedMetadataStore(Arrays.asList(tempdir), TAGS);
 		assertEquals(filenames.length, store.getSize());
 
 		store.add(otherFiles);
@@ -181,7 +181,7 @@ public class EnumeratedMetadataStoreTest {
 
 	@Test
 	public void testRemoveIterableOfFile() throws IOException,SQLException {
-		final DicomMetadataStore store = new EnumeratedMetadataStore(Collections.singleton(tempdir), TAGS);
+		final DicomMetadataStore store = new EnumeratedMetadataStore(Arrays.asList(tempdir), TAGS);
 		assertEquals(filenames.length, store.getSize());
 
 		store.add(otherFiles);
@@ -193,7 +193,7 @@ public class EnumeratedMetadataStoreTest {
 
 	@Test
 	public void testGetDataFiles() throws IOException,SQLException {
-		final DicomMetadataStore store = new EnumeratedMetadataStore(Collections.singleton(tempdir), TAGS);
+		final DicomMetadataStore store = new EnumeratedMetadataStore(Arrays.asList(tempdir), TAGS);
 		final Set<File> files = store.getDataFiles();
 		assertEquals(filenames.length, files.size());
 		for (final String name : filenames) {
@@ -203,7 +203,7 @@ public class EnumeratedMetadataStoreTest {
 
 	@Test
 	public void testGetFilesForValues() throws IOException,SQLException {
-		final DicomMetadataStore store = new EnumeratedMetadataStore(Collections.singleton(tempdir), TAGS);
+		final DicomMetadataStore store = new EnumeratedMetadataStore(Arrays.asList(tempdir), TAGS);
 		final Map<DicomAttributeIndex,ConversionFailureException> failures = Maps.newLinkedHashMap();
 		final Set<File> matches = store.getFilesForValues(Collections.singletonMap(SERIES_NUMBER, "5"), failures);
 		assertTrue(failures.isEmpty());
@@ -215,14 +215,14 @@ public class EnumeratedMetadataStoreTest {
 
 	@Test
 	public void testGetSize() throws IOException,SQLException {
-		final DicomMetadataStore store = new EnumeratedMetadataStore(Collections.singleton(tempdir), TAGS);
+		final DicomMetadataStore store = new EnumeratedMetadataStore(Arrays.asList(tempdir), TAGS);
 		assertEquals(filenames.length, store.getSize());
 	}
 
 	@Test
 	public void testGetTransferCapabilitiesStringMapOfIntegerString()
 	throws IOException,SQLException {
-		final DicomMetadataStore store = new EnumeratedMetadataStore(Collections.singleton(tempdir), TAGS);
+		final DicomMetadataStore store = new EnumeratedMetadataStore(Arrays.asList(tempdir), TAGS);
 		final Map<DicomAttributeIndex,String> nullConstraints = Collections.emptyMap();
 		final TransferCapability tcs[] = store.getTransferCapabilities("SCP", nullConstraints);
 		assertEquals(1, tcs.length);
@@ -231,7 +231,7 @@ public class EnumeratedMetadataStoreTest {
 	@Test
 	public void testGetTransferCapabilitiesStringIterableOfFile()
 	throws IOException,SQLException {
-		final EnumeratedMetadataStore store = new EnumeratedMetadataStore(Collections.singleton(tempdir), TAGS);
+		final EnumeratedMetadataStore store = new EnumeratedMetadataStore(Arrays.asList(tempdir), TAGS);
 		final TransferCapability tcs[] = store.getTransferCapabilities("SCP", store.getDataFiles());
 		assertEquals(1, tcs.length);
 	}
@@ -239,13 +239,13 @@ public class EnumeratedMetadataStoreTest {
 	@Test
 	public void testGetUniqueCombinations()
 	throws IOException,SQLException {
-		final DicomMetadataStore store = new EnumeratedMetadataStore(Collections.singleton(tempdir), TAGS);
+		final DicomMetadataStore store = new EnumeratedMetadataStore(Arrays.asList(tempdir), TAGS);
 		final Map<DicomAttributeIndex,ConversionFailureException> failures = Maps.newLinkedHashMap();
 		final Set<Map<DicomAttributeIndex,String>> combs = store.getUniqueCombinations(Arrays.asList(SERIES_NUMBER, INSTANCE_NUMBER), failures);
 		assertTrue(failures.isEmpty());
 		assertEquals(filenames.length, combs.size());
 
-		final Set<Map<DicomAttributeIndex,String>> combs2 = store.getUniqueCombinations(Collections.singleton(SERIES_NUMBER), failures);
+		final Set<Map<DicomAttributeIndex,String>> combs2 = store.getUniqueCombinations(Arrays.asList(SERIES_NUMBER), failures);
 		assertTrue(failures.isEmpty());
 		assertEquals(2, combs2.size());
 	}
@@ -253,7 +253,7 @@ public class EnumeratedMetadataStoreTest {
 	@Test
 	public void testGetUniqueCombinationsGivenValues()
 	throws IOException,SQLException {
-		final DicomMetadataStore store = new EnumeratedMetadataStore(Collections.singleton(tempdir), TAGS);
+		final DicomMetadataStore store = new EnumeratedMetadataStore(Arrays.asList(tempdir), TAGS);
 		final Map<DicomAttributeIndex,ConversionFailureException> failures = Maps.newLinkedHashMap();
 		final Set<Map<DicomAttributeIndex,String>> combs = store.getUniqueCombinationsGivenValues(
 				Collections.singletonMap(SERIES_NUMBER, "5"),
@@ -265,7 +265,7 @@ public class EnumeratedMetadataStoreTest {
 	@Test
 	public void testGetUniqueValuesInt()
 	throws IOException,SQLException,ConversionFailureException {
-		final DicomMetadataStore store = new EnumeratedMetadataStore(Collections.singleton(tempdir), TAGS);
+		final DicomMetadataStore store = new EnumeratedMetadataStore(Arrays.asList(tempdir), TAGS);
 		final Set<String> values = store.getUniqueValues(SERIES_NUMBER);
 		assertEquals(2, values.size());
 		assertTrue(values.contains("4"));
@@ -276,7 +276,7 @@ public class EnumeratedMetadataStoreTest {
 	@Test
 	public void testGetUniqueValuesCollectionOfIntegerMapOfIntegerConversionFailureException()
 	throws IOException,SQLException {
-		final DicomMetadataStore store = new EnumeratedMetadataStore(Collections.singleton(tempdir), TAGS);
+		final DicomMetadataStore store = new EnumeratedMetadataStore(Arrays.asList(tempdir), TAGS);
 		final Map<DicomAttributeIndex,ConversionFailureException> failures = Maps.newLinkedHashMap();
 		final SetMultimap<DicomAttributeIndex,String> values = store.getUniqueValues(TAGS, failures);
 		assertTrue(failures.isEmpty());
@@ -289,7 +289,7 @@ public class EnumeratedMetadataStoreTest {
 	@Test
 	public void testGetValuesForFilesMatching()
 	throws IOException,SQLException {
-		final DicomMetadataStore store = new EnumeratedMetadataStore(Collections.singleton(tempdir), TAGS);
+		final DicomMetadataStore store = new EnumeratedMetadataStore(Arrays.asList(tempdir), TAGS);
 		final Map<DicomAttributeIndex,ConversionFailureException> failures = Maps.newLinkedHashMap();
 		final Map<File,Map<DicomAttributeIndex,String>> values = store.getValuesForFilesMatching(
 				Arrays.asList(SERIES_INSTANCE_UID, INSTANCE_NUMBER), Collections.singletonMap(SERIES_NUMBER, "5"));

@@ -9,6 +9,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 
 import org.junit.Test;
+import org.nrg.progress.PrintStreamProgressMonitor;
 
 /**
  * @author Kevin A. Archie <karchie@wustl.edu>
@@ -17,7 +18,7 @@ import org.junit.Test;
 public class PrintStreamProgressMonitorTest {
 	private static final String LINE_SEP = System.getProperty("line.separator");
 	/**
-	 * Test method for {@link org.nrg.dcm.PrintStreamProgressMonitor#close()}.
+	 * Test method for {@link org.nrg.progress.PrintStreamProgressMonitor#close()}.
 	 */
 	@Test
 	public void testClose() {
@@ -37,7 +38,7 @@ public class PrintStreamProgressMonitorTest {
 	}
 
 	/**
-	 * Test method for {@link org.nrg.dcm.PrintStreamProgressMonitor#isCanceled()}.
+	 * Test method for {@link org.nrg.progress.PrintStreamProgressMonitor#isCanceled()}.
 	 */
 	@Test
 	public void testIsCanceled() {
@@ -52,7 +53,7 @@ public class PrintStreamProgressMonitorTest {
 	}
 
 	/**
-	 * Test method for {@link org.nrg.dcm.PrintStreamProgressMonitor#setMaximum(int)}.
+	 * Test method for {@link org.nrg.progress.PrintStreamProgressMonitor#setMaximum(int)}.
 	 */
 	@Test
 	public void testSetMaximum() {
@@ -69,7 +70,7 @@ public class PrintStreamProgressMonitorTest {
 	}
 
 	/**
-	 * Test method for {@link org.nrg.dcm.PrintStreamProgressMonitor#setMinimum(int)}.
+	 * Test method for {@link org.nrg.progress.PrintStreamProgressMonitor#setMinimum(int)}.
 	 */
 	@Test
 	public void testSetMinimum() {
@@ -88,7 +89,7 @@ public class PrintStreamProgressMonitorTest {
 	}
 
 	/**
-	 * Test method for {@link org.nrg.dcm.PrintStreamProgressMonitor#setNote(java.lang.String)}.
+	 * Test method for {@link org.nrg.progress.PrintStreamProgressMonitor#setNote(java.lang.String)}.
 	 */
 	@Test
 	public void testSetNote() {
@@ -106,7 +107,7 @@ public class PrintStreamProgressMonitorTest {
 	}
 
 	/**
-	 * Test method for {@link org.nrg.dcm.PrintStreamProgressMonitor#setProgress(int)}.
+	 * Test method for {@link org.nrg.progress.PrintStreamProgressMonitor#setProgress(int)}.
 	 */
 	@Test
 	public void testSetProgress() {

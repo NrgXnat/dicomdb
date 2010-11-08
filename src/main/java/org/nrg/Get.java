@@ -8,5 +8,5 @@ package org.nrg;
  *
  */
 public interface Get<K,V> {
-	public V get(K k);
+    V get(K k);
 }
