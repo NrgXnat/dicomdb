@@ -8,7 +8,6 @@ import java.io.IOException;
 import java.sql.SQLException;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.lang.String;
 
@@ -23,7 +22,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.google.common.collect.ArrayListMultimap;
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ListMultimap;
+import com.google.common.collect.Maps;
 
 /**
  * For a given FileSet, generates external attributes from the corresponding
@@ -37,13 +38,13 @@ public class AttrAdapter extends AbstractAttrAdapter<DicomAttributeIndex,String>
 
 	private final Logger logger = LoggerFactory.getLogger(AttrAdapter.class);
 	private final DicomMetadataStore store;
-	private final Map<DicomAttributeIndex,String> context;
+	private final Map<?,String> context;
 
-	public AttrAdapter(final DicomMetadataStore store, final Map<DicomAttributeIndex,String> context,
+	public AttrAdapter(final DicomMetadataStore store, final Map<?,String> context,
 			final AttrDefs...attrs) {
 		super(new MutableAttrDefs(), attrs);
 		this.store = store;
-		this.context = Collections.unmodifiableMap(new LinkedHashMap<DicomAttributeIndex,String>(context));
+		this.context = ImmutableMap.copyOf(context);
 	}
 
 	/**
@@ -61,7 +62,7 @@ public class AttrAdapter extends AbstractAttrAdapter<DicomAttributeIndex,String>
 			final Map<DicomAttributeIndex,ConversionFailureException> failures)
 			throws ExtAttrException {
 		try {
-			final Map<DicomAttributeIndex,String> g = new LinkedHashMap<DicomAttributeIndex,String>(context);
+			final Map<Object,String> g = Maps.newLinkedHashMap(context);
 			g.putAll(given);
 			return store.getUniqueCombinationsGivenValues(g, attrs, failures);
 		} catch (IOException e) {

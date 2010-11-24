@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
@@ -51,7 +52,8 @@ public class AttrAdapterTest {
                 STUDY_DATE, STUDY_TIME, PIXEL_SPACING, SLICE_THICKNESS, SERIES_NUMBER
         );
         try {
-            fs = new EnumeratedMetadataStore(Arrays.asList(fsdir), tags);
+            fs = EnumeratedMetadataStore.createHSQLDBBacked(tags);
+            fs.add(Collections.singleton(fsdir));
         } catch (IOException e) {
             throw new RuntimeException(e);
         } catch (SQLException e) {
