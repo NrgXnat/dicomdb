@@ -73,9 +73,8 @@ public class AttrAdapter extends AbstractAttrAdapter<DicomAttributeIndex,String>
 	}
 
 	/**
-	 * For each of the named files, returns the single value of each specified attribute
-	 * @param files files to be checked
-	 * @return map from each file to a map from attribute name to value
+	 * For each file, returns the single value of each specified attribute
+	 * @return map from each file to a list of external attribute values
 	 * @throws IOException
 	 * @throws NoUniqueValueException
 	 * @throws ExtAttrConversionException
