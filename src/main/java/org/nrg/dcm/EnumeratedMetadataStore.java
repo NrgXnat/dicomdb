@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2009,2010 Washington University
+ * Copyright (c) 2009-2011 Washington University
  */
 package org.nrg.dcm;
 
@@ -54,1140 +54,1140 @@ import com.google.common.collect.Maps;
 import com.google.common.collect.SetMultimap;
 import com.google.common.collect.Sets;
 
-import static org.nrg.dcm.FixedDicomAttributeIndex.*;
+import static org.nrg.dcm.Attributes.*;
 
 /**
  * @author Kevin A. Archie <karchie@wustl.edu>
  *
  */
 public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeable {
-	private static final String tableName = "Attributes";
-	private static final String DICOMDIR = "DICOMDIR";
-
-	private static final String DBPREFIX = "org.nrg.dcm";
-	private static final String DBSUFFIX = "-db";
-	private static final String PROP_RETAIN_DB = "org.nrg.DicomDB.retain-db";
-
-	private static final String COMMIT = "COMMIT";
-	private static final String ROLLBACK = "ROLLBACK";
-
-	private static final Map<DicomAttributeIndex,String> UNCONSTRAINED = Collections.emptyMap();
-	private static final ProgressUpdaterFactory progressUpdaterFactory = ProgressUpdaterFactory.getFactory();
-
-	private final Logger logger = LoggerFactory.getLogger(EnumeratedMetadataStore.class);
-	private final Collection<Closeable> closeHandlers = Lists.newArrayList();
-
-	private final DataSource dataSource;
-
-	private final SortedMap<DicomAttributeIndex,DicomAttributeIndex> columns;
-
-
-	private static DataSource buildHSQLDataSource(final Map<String,String> options,
-			final Collection<Closeable> closeHandlers)
-	throws IOException {
-		//  don't need this file, but we use the name
-		final File dbf = File.createTempFile(DBPREFIX, DBSUFFIX);
-		dbf.deleteOnExit(); // add delete on exit in case this thread dies
-
-		final StringBuilder sb = new StringBuilder("jdbc:hsqldb:file:");
-		sb.append(dbf.getPath());
-		for (final String opt : options.keySet()) {
-			sb.append(";");
-			sb.append(opt);
-			sb.append("=");
-			sb.append(options.get(opt));
-		}
-
-		final String user = "sa";
-		final String password = "";
-
-		try {
-			Class.forName("org.hsqldb.jdbcDriver");
-		} catch (ClassNotFoundException e) {
-			throw new RuntimeException(e);
-		}
-		final jdbcDataSource hsqlDataSource = new jdbcDataSource();
-		hsqlDataSource.setDatabase(sb.toString());
-		hsqlDataSource.setUser(user);
-		hsqlDataSource.setPassword(password);
-
-		final Collection<File> dbfiles = Lists.newArrayList();
-		for (final String suffix : Arrays.asList("", ".properties", ".script", ".data", ".backup", ".log", ".lck")) {
-			final File f = new File(dbf.getPath() + suffix);
-			dbfiles.add(f);
-		}
-
-		if (! "true".equals(System.getProperty(PROP_RETAIN_DB))) {
-			for (final File f : dbfiles) {
-				f.deleteOnExit();
-			}
-			closeHandlers.add(new Closeable() { 
-				public void close() {
-					for (final File f : dbfiles) { f.delete(); }
-				}
-			});
-		}
-		closeHandlers.add(new Closeable() {
-			public void close()  {
-				try {
-					final Connection c = hsqlDataSource.getConnection();
-					try {
-						final Statement s = c.createStatement();
-						try {
-							s.executeUpdate("SHUTDOWN IMMEDIATELY");
-						} finally {
-							s.close();
-						}
-					} finally {
-						c.close();
-					}
-				} catch (SQLException e) {
-					LoggerFactory.getLogger(EnumeratedMetadataStore.class).error("Unable to shut down database", e);
-				}
-			}
-		});
-
-		return hsqlDataSource;
-	}
-
-	/**
-	 * Creates an HSQLDB-backed EnumeratedMetadataStore. The backing database files are placed in
-	 * ${java.io.tmpdir} and are removed when the store's close() method is called, or at exit,
-	 * if close() is not called.
-	 * @param indices DICOM attributes to be stored
-	 * @param addCols additional table columns to be defined
-	 * @return new, HSQLDB-backed EnumeratedMetadataStore object
-	 * @throws IOException
-	 * @throws SQLException
-	 */
-	public static EnumeratedMetadataStore createHSQLDBBacked(final Iterable<DicomAttributeIndex> indices, final Iterable<String> addCols)
-	throws IOException,SQLException {
-		final Collection<Closeable> closeHandlers = Lists.newArrayListWithExpectedSize(2);
-		final DataSource ds = buildHSQLDataSource(new LinkedHashMap<String,String>(), closeHandlers);
-		final EnumeratedMetadataStore s = new EnumeratedMetadataStore(ds, indices, addCols);
-		s.closeHandlers.addAll(closeHandlers);
-		return s;
-	}
-
-	/**
-	 * Creates an HSQLDB-backed EnumeratedMetadataStore. The backing database files are placed in
-	 * ${java.io.tmpdir} and are removed when the store's close() method is called, or at exit,
-	 * if close() is not called.
-	 * @param indices DICOM attributes to be stored
-	 * @return new, HSQLDB-backed EnumeratedMetadataStore object
-	 * @throws IOException
-	 * @throws SQLException
-	 */
-	public static EnumeratedMetadataStore createHSQLDBBacked(final Iterable<DicomAttributeIndex> indices)
-	throws IOException,SQLException {
-		return createHSQLDBBacked(indices, null);
-	}
-
-	public EnumeratedMetadataStore(final DataSource dataSource, final Iterable<DicomAttributeIndex> indices,
-			final Iterable<String> addCols)
-	throws IOException,SQLException {
-		columns = new TreeMap<DicomAttributeIndex,DicomAttributeIndex>(
-				new Comparator<DicomAttributeIndex>() {
-					public int compare(DicomAttributeIndex i0, DicomAttributeIndex i1) {
-						return i0.getColumnName().compareTo(i1.getColumnName());
-					}
-				});
-
-		columns.put(SOPClassUID, SOPClassUID);
-		columns.put(TransferSyntaxUID, TransferSyntaxUID);
-		columns.put(StudyInstanceUID, StudyInstanceUID);
-		columns.put(SeriesInstanceUID, SeriesInstanceUID);
-
-		for (final DicomAttributeIndex i : indices) {
-			columns.put(i, i);
-		}
-
-		final StringBuilder createTable = new StringBuilder("CREATE TABLE ");
-		createTable.append(tableName);
-		createTable.append(" ( path VARCHAR(4096) PRIMARY KEY");
-		if (null != addCols) {
-			for (final String columnName : addCols) {
-				createTable.append(", ").append(columnName).append(" VARCHAR(1024)");
-			}
-		}
-		for (final DicomAttributeIndex i : columns.keySet()) {
-			createTable.append(", ").append(i.getColumnName()).append(" VARCHAR(1024)");
-		}
-		createTable.append(" );");
-		logger.trace("SQL command: {}", createTable);
-
-		this.dataSource = dataSource;
-
-		final Connection c = dataSource.getConnection();
-		try {
-			c.setAutoCommit(false);
-
-			final Statement statement = c.createStatement();
-			try {
-				statement.executeUpdate(createTable.toString());
-				statement.executeUpdate("CREATE INDEX study_idx ON " + tableName + " (StudyInstanceUID);");
-				statement.executeUpdate("CREATE INDEX series_idx ON " + tableName + " (SeriesInstanceUID);");
-			} finally {
-				statement.close();
-			}
-		} finally {
-			c.close();
-		}
-	}
-
-	private static final class UserCanceledOperationException extends Exception {
-		private static final long serialVersionUID = 1L;
-	}
-
-	/**
-	 * Uses the given Statement to add the given attributes from the given file
-	 * to the store. Does NOT commit the change.
-	 * @param s SQL Statement
-	 * @param f DICOM file (must be canonical)
-	 * @param attrs attributes from the file
-	 * @param addCols additional column values
-	 * @throws IOException
-	 * @throws SQLException
-	 */
-	private void add(final Statement s, final File f, final DataSetAttrs attrs, final Map<String,String> addCols)
-	throws IOException,SQLException {
-		if (f.isDirectory() || !f.getPath().equals(f.getCanonicalPath())) {
-			throw new IllegalArgumentException("must be a canonical path for a DICOM file");
-		}
-		final String insert = buildInsertStatement(f.getPath(), attrs, addCols);
-		logger.trace("add: {}", insert);
-		try {
-			final int updated = s.executeUpdate(insert);
-			assert 1 == updated;
-		} catch (SQLException ignore) {
-			// most likely a multiple addition
-			// TODO: can we verify this?
-		}
-	}
-
-	private void add(final Statement s, final File f, final Map<String,String> addCols)
-	throws IOException,SQLException {
-		add(s, f, new DataSetAttrs(f, columns.keySet()), addCols);
-	}
-
-	private void addAll(final Statement s, final Iterable<File> fs,
-			final Map<String,String> addCols, final ProgressUpdater progress)
-	throws UserCanceledOperationException,SQLException {
-		for (final File f : fs) {
-			if (progress.isCanceled()) {
-				throw new UserCanceledOperationException();
-			}
-			try {
-				add(s, f, new DataSetAttrs(f, columns.keySet()), addCols);
-			} catch (IOException e) {
-				logger.info("file " + f + " not cached", e);
-			}
-			progress.incrementProgress();
-		}
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see org.nrg.dcm.DicomMetadataStore#add(java.io.File, org.dcm4che2.data.DicomObject, java.util.Map)
-	 */
-	public void add(final File f, final DicomObject o, final Map<String,String> addCols)
-	throws IOException,SQLException {
-		final Connection c = dataSource.getConnection();
-		try {
-			final Statement s = c.createStatement();
-			try {
-				add(s, f.getCanonicalFile(), new DataSetAttrs(o, columns.keySet()), addCols);
-			} finally {
-				s.close();
-			}
-		} finally {
-			c.close();
-		}
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see org.nrg.dcm.DicomMetadataStore#add(java.io.File, org.dcm4che2.data.DicomObject)
-	 */
-	public void add(final File f, final DicomObject o) throws IOException,SQLException {
-		add(f, o, null);
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see org.nrg.dcm.DicomMetadataStore#add(java.lang.Iterable, java.util.Map, org.nrg.progress.ProgressMonitorI)
-	 */
-	public void add(final Iterable<File> files, final Map<String,String> addCols, final ProgressMonitorI pm)
-	throws IOException, SQLException {
-		findDataFiles(files, addCols, progressUpdaterFactory.build(files, pm));
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see org.nrg.dcm.DicomMetadataStore#add(java.lang.Iterable, org.nrg.progress.ProgressMonitorI)
-	 */
-	public void add(final Iterable<File> files, ProgressMonitorI pm) throws IOException,SQLException {
-		findDataFiles(files, null, progressUpdaterFactory.build(files, pm));
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see org.nrg.dcm.DicomMetadataStore#add(java.lang.Iterable, java.util.Map)
-	 */
-	public void add(final Iterable<File> files, final Map<String,String> addCols) throws IOException, SQLException {
-		findDataFiles(files, addCols, new NullProgressUpdater());
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see org.nrg.dcm.DicomMetadataStore#add(java.lang.Iterable)
-	 */
-	public void add(final Iterable<File> files) throws IOException,SQLException {
-		findDataFiles(files, null, new NullProgressUpdater());
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see java.io.Closeable#close()
-	 */
-	public void close()  {
-		for (final Closeable closeable: closeHandlers) {
-			try {
-				closeable.close();
-			} catch (IOException e) {
-				logger.error("close handler failed", e);
-			}
-		}
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see org.nrg.dcm.DicomMetadataStore#remove(java.util.Map)
-	 */
-	public void remove(final Map<?,String> constraints) throws SQLException {
-		final StringBuilder sb = new StringBuilder("DELETE FROM ");
-		sb.append(tableName);
-		appendConstraints(sb, translateConstraints(constraints));
-		final Connection c = dataSource.getConnection();
-		try {
-			final Statement s = c.createStatement();
-			try {
-				final int count = s.executeUpdate(sb.toString());
-				s.executeUpdate(COMMIT);
-				logger.trace("Removed " + count + " objects");
-			} finally {
-				s.close();
-			}
-		} finally {
-			c.close();
-		}
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see org.nrg.dcm.DicomMetadataStore#remove(java.lang.Iterable)
-	 */
-	public void remove(final Iterable<File> files) throws SQLException {
-		if (!files.iterator().hasNext()) {
-			return;
-		}
-		final StringBuilder sb = new StringBuilder("DELETE FROM ");
-		sb.append(tableName);
-		sb.append(" WHERE path IN (");
-		Joiner.on(",").appendTo(sb, Iterables.transform(files, new Function<File,String>() {
-			public String apply(final File f) {
-				return "'" + f.getPath() + "'";
-			}
-		}));
-		sb.append(")");
-		final Connection c = dataSource.getConnection();
-		try {
-			final Statement s = c.createStatement();
-			try {
-				final int count = s.executeUpdate(sb.toString());
-				logger.debug("{} files removed", count);
-				s.executeUpdate(COMMIT);
-			} finally {
-				s.close();
-			}
-		} finally {
-			c.close();
-		}
-	}
-
-
-	/* (non-Javadoc)
-	 * @see org.nrg.dcm.DicomMetadataStore#getDataFiles()
-	 */
-	public Set<File> getDataFiles() throws SQLException {
-		final Connection c = dataSource.getConnection();
-		try {
-			final Statement s = c.createStatement();
-			try {
-				final ResultSet rs = s.executeQuery("SELECT path FROM " + tableName);
-				try {
-					final Set<File> files = Sets.newLinkedHashSet();
-					while (rs.next()) {
-						files.add(new File(rs.getString(1)));
-					}
-					return files;
-				} finally {
-					rs.close();
-				}
-			} finally {
-				s.close();
-			}
-		} finally {
-			c.close();
-		}
-	}
-
-	/* (non-Javadoc)
-	 * @see org.nrg.dcm.DicomMetadataStore#getFilesForValues(java.util.Map, java.util.Map)
-	 */
-	public Set<File> getFilesForValues(Map<?,String> values,
-			Map<DicomAttributeIndex,ConversionFailureException> failed) throws IOException,
-			SQLException {
-		if (values.isEmpty()) {       // special case: no constraints means all files
-			return getDataFiles();
-		}
-
-		final Set<DicomAttributeIndex> tags = Sets.newHashSetWithExpectedSize(values.size());
-		final Map<String,String> constraints = translateConstraints(values, tags);
-		updateCache(tags, null);
-
-		final StringBuilder sb = new StringBuilder("SELECT path FROM ");
-		sb.append(tableName);
-		appendConstraints(sb, constraints);
-
-		final Connection c = dataSource.getConnection();
-		try {
-			final Statement s = c.createStatement();
-			try {
-				final ResultSet rs = s.executeQuery(sb.toString());
-				try {
-					final Set<File> files = Sets.newLinkedHashSet();
-					while (rs.next()) {
-						final String path = rs.getString(1);
-						if (rs.wasNull()) throw new IOException("NULL path value in cache");
-						assert path != null;
-						files.add(new File(path));
-					}
-					return files;
-				} finally {
-					rs.close();
-				}
-			} finally {
-				s.close();
-			}
-		} finally {
-			c.close();
-		}
-	}
-
-	/* (non-Javadoc)
-	 * @see org.nrg.dcm.DicomMetadataStore#getSize()
-	 */
-	public int getSize() throws SQLException {
-		final Connection c = dataSource.getConnection();
-		try {
-			final Statement s = c.createStatement();
-			try {
-				final ResultSet rs = s.executeQuery("SELECT COUNT(*) FROM " + tableName);
-				try {
-					rs.next();
-					return rs.getInt(1);
-				} finally {
-					rs.close();
-				}
-			} finally {
-				s.close();
-			}
-		} finally {
-			c.close();
-		}
-	}
-
-	/* (non-Javadoc)
-	 * @see org.nrg.dcm.DicomMetadataStore#getTransferCapabilities(java.lang.String, java.util.Map)
-	 */
-	public TransferCapability[] getTransferCapabilities(final String role, final Map<?,String> constraints)
-	throws SQLException {
-		final StringBuilder sb = new StringBuilder("SELECT DISTINCT SOPClassUID, TransferSyntaxUID FROM ");
-		sb.append(tableName);
-		appendConstraints(sb, translateConstraints(constraints));
-		final Connection c = dataSource.getConnection();
-		try {
-			final Statement s = c.createStatement();
-			try {
-				final ResultSet rs = s.executeQuery(sb.toString());
-				try {
-					return extractTransferCapabilities(role, rs);
-				} finally {
-					rs.close();
-				}
-			} finally {
-				s.close();
-			}
-		} finally {
-			c.close();
-		}
-	}
-
-	/* (non-Javadoc)
-	 * @see org.nrg.dcm.DicomMetadataStore#getTransferCapabilities(java.lang.String, java.lang.Iterable)
-	 */
-	public TransferCapability[] getTransferCapabilities(String role,
-			Iterable<File> files) throws SQLException {
-		final StringBuilder sb = new StringBuilder("SELECT DISTINCT SOPClassUID, TransferSyntaxUID FROM ");
-		sb.append(tableName).append(" WHERE path IN ('");
-		Joiner.on("','").appendTo(sb, Iterables.transform(files, new Function<File,String>() {
-			public String apply(final File f) {
-				return f.getPath();
-			}
-		}));
-		sb.append("')");
-
-		final Connection c = dataSource.getConnection();
-		try {
-			final Statement s = c.createStatement();
-			try {
-				final ResultSet rs = s.executeQuery(sb.toString());
-				try {
-					return extractTransferCapabilities(role, rs);
-				} finally {
-					rs.close();
-				}
-			} finally {
-				s.close();
-			}
-		} finally {
-			c.close();
-		}
-	}
-
-	/* (non-Javadoc)
-	 * @see org.nrg.dcm.DicomMetadataStore#getUniqueCombinations(java.util.Collection, java.util.Map)
-	 */
-	public Set<Map<DicomAttributeIndex,String>> getUniqueCombinations(
-			final Collection<DicomAttributeIndex> tags, final Map<DicomAttributeIndex,ConversionFailureException> failed)
-			throws IOException, SQLException {
-		return getUniqueCombinationsGivenValues(UNCONSTRAINED, tags, failed);
-	}
-
-	/* (non-Javadoc)
-	 * @see org.nrg.dcm.DicomMetadataStore#getUniqueCombinationsGivenValues(java.util.Map, java.util.Collection, java.util.Map)
-	 */
-	public Set<Map<DicomAttributeIndex,String>> getUniqueCombinationsGivenValues(
-			final Map<?,String> given, final Collection<DicomAttributeIndex> requested,
-			final Map<DicomAttributeIndex,ConversionFailureException> failed)
-			throws IOException,SQLException {
-		if (requested.isEmpty()) {
-			return Collections.emptySet();
-		}
-
-
-		final Set<DicomAttributeIndex> tags = Sets.newLinkedHashSet();
-		tags.addAll(requested);
-		final Map<String,String> constraints = translateConstraints(given, tags);
-		updateCache(tags, null);
-
-		final List<DicomAttributeIndex> req = Lists.newArrayList(requested);
-		StringBuilder sb = new StringBuilder("SELECT DISTINCT ");
-		final Joiner joiner = Joiner.on(", ");
-		joiner.appendTo(sb, Iterables.transform(req,
-				new Function<DicomAttributeIndex,String>() {
-			public String apply(final DicomAttributeIndex i) {
-				return columns.get(i).getColumnName();
-			}
-		}));
-
-		sb.append(" FROM ");
-		sb.append(tableName);
-		appendConstraints(sb, constraints);
-
-		final Set<Map<DicomAttributeIndex,String>> combs = Sets.newHashSet();
-		final Connection c = dataSource.getConnection();
-		try {
-			final Statement s = c.createStatement();
-			try {
-				final ResultSet rs = s.executeQuery(sb.toString());
-				try {
-					while (rs.next()) {
-						final Map<DicomAttributeIndex,String> vals = Maps.newHashMap();
-						int i = 1;
-						for (final DicomAttributeIndex index : req) {
-							final String val = rs.getString(i++);
-							if (val != null) {
-								vals.put(columns.get(index),val);
-							}
-						}
-						combs.add(vals);
-					}
-					return combs;
-				} finally {
-					rs.close();
-				}
-			} finally {
-				s.close();
-			}
-		} finally {
-			c.close();
-		}
-	}
-
-	/* (non-Javadoc)
-	 * @see org.nrg.dcm.DicomMetadataStore#getUniqueValues(int)
-	 */
-	public Set<String> getUniqueValues(final DicomAttributeIndex index)
-	throws ConversionFailureException,IOException,SQLException {
-		final Map<DicomAttributeIndex,ConversionFailureException> failed = Maps.newHashMap();
-		final SetMultimap<DicomAttributeIndex,String> values = getUniqueValues(Collections.singleton(index), failed);
-		if (failed.isEmpty()) {
-			return values.get(index);
-		} else {
-			throw failed.get(index);
-		}
-	}
-
-	/* (non-Javadoc)
-	 * @see org.nrg.dcm.DicomMetadataStore#getUniqueValues(java.util.Collection, java.util.Map)
-	 */
-	public SetMultimap<DicomAttributeIndex,String> getUniqueValues(final Collection<DicomAttributeIndex> tags,
-			final Map<DicomAttributeIndex,ConversionFailureException> failed)
-			throws IOException,SQLException {
-		final Map<DicomAttributeIndex,String> constraints = Collections.emptyMap();
-		return getUniqueValuesGiven(constraints, tags, failed);
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * @see org.nrg.dcm.DicomMetadataStore#getUniqueValuesGiven(java.util.Map, java.util.Collection, java.util.Map)
-	 */
-	public SetMultimap<DicomAttributeIndex,String> getUniqueValuesGiven(Map<?,String> given,
-			Collection<DicomAttributeIndex> requested, Map<DicomAttributeIndex,ConversionFailureException> failed)
-			throws IOException,SQLException {
-		if (requested.isEmpty()) {
-			return ImmutableSetMultimap.of();
-		}
-		updateCache(Sets.newLinkedHashSet(requested), null);
-		final StringBuilder sb = new StringBuilder("SELECT DISTINCT ");
-		final Joiner joiner = Joiner.on(",");
-		joiner.appendTo(sb, Iterables.transform(requested,
-				new Function<DicomAttributeIndex,String>() {
-			public String apply(final DicomAttributeIndex i) {
-				return i.getColumnName();
-			}
-		}));
-		sb.append(" FROM ").append(tableName);
-		appendConstraints(sb, translateConstraints(given));
-
-		final SetMultimap<DicomAttributeIndex,String> values = HashMultimap.create();
-		final Connection c = dataSource.getConnection();
-		try {
-			final Statement s = c.createStatement();
-			try {
-				final ResultSet rs = s.executeQuery(sb.toString());
-				try {
-					while (rs.next()) {
-						int i = 0;
-						for (final DicomAttributeIndex tag : requested) {
-							values.put(tag, rs.getString(++i));
-						}
-					}
-					return values;
-				} finally {
-					rs.close();
-				}
-			} finally {
-				s.close();
-			}
-		} finally {
-			c.close();
-		}
-	}
-
-	public Map<File,Map<DicomAttributeIndex,String>>
-	getValuesForFilesMatching(final Collection<DicomAttributeIndex> tags,
-			final Map<?,String> constraints)
-			throws SQLException {
-		// Make a local copy to protect against asynchronous changes
-		final Set<DicomAttributeIndex> ts = ImmutableSet.copyOf(tags);
-
-		updateCache(ts, null);
-
-		final StringBuilder sb = new StringBuilder("SELECT path");
-		for (final DicomAttributeIndex tag : ts) {
-			sb.append(", ").append(tag.getColumnName());
-		}
-		sb.append(" FROM ").append(tableName);
-		appendConstraints(sb, translateConstraints(constraints));
-
-		final Connection c = dataSource.getConnection();
-		try {
-			final Statement s = c.createStatement();
-			try {
-				final ResultSet rs = s.executeQuery(sb.toString());
-				try {
-					final Map<File,Map<DicomAttributeIndex,String>> values = Maps.newLinkedHashMap();
-					while (rs.next()) {
-						final Map<DicomAttributeIndex,String> fvs = Maps.newLinkedHashMap();
-						values.put(new File(rs.getString(1)), fvs);
-						int i = 2;
-						for (final DicomAttributeIndex tag : ts) {
-							fvs.put(tag, rs.getString(i++));
-						}
-					}
-					return values;
-				} finally {
-					rs.close();
-				}
-			} finally {
-				s.close();
-			}
-		} finally {
-			c.close();
-		}
-	}
-
-	private Map<String,String> translateConstraints(final Map<?,String> constraints,
-			final Collection<DicomAttributeIndex> dicomAttributes) {
-		final Map<String,String> translated = Maps.newLinkedHashMap();
-		for (final Map.Entry<?,String> me : constraints.entrySet()) {
-			final Object key = me.getKey();
-			if (key instanceof String) {
-				translated.put((String)key, me.getValue());
-			} else if (key instanceof DicomAttributeIndex) {
-				final DicomAttributeIndex i = (DicomAttributeIndex)key;
-				translated.put(i.getColumnName(), me.getValue());
-				if (null != dicomAttributes) {
-					dicomAttributes.add(i);
-				}
-			}
-		}
-		return translated;
-	}
-
-	private Map<String,String> translateConstraints(final Map<?,String> constraints) {
-		return translateConstraints(constraints, null);
-	}
-
-	/**
-	 * Appends a WHERE clause for the given value constraints to the given StringBuilder
-	 * @param sb destination for the WHERE clause
-	 * @param constraints columnName->value constraints for the WHERE clause
-	 * @return sb
-	 */
-	private StringBuilder appendConstraints(final StringBuilder sb,
-			final Map<String,String> constraints) {
-		if (!constraints.isEmpty()) {
-			sb.append(" WHERE ");
-			final Joiner joiner = Joiner.on(" AND ");
-			joiner.appendTo(sb, Iterables.transform(constraints.entrySet(),
-					new Function<Map.Entry<String,String>,String>() {
-				public String apply(final Map.Entry<String,String> me) {
-					return String.format("%s='%s'", me.getKey(), StringEscapeUtils.escapeSql(me.getValue()));
-				}
-			}));
-		}
-		return sb;   
-	}
-
-	private void findDataFiles(final Iterable<File> infiles, final Map<String,String> addCols, final ProgressUpdater progress)
-	throws SQLException {
-		logger.trace("findDataFiles({}, progress)", infiles);
-		findDataFiles(infiles.iterator(), addCols, progress);
-	}
-
-	/**
-	 * Walks the given files to find DICOM files.
-	 * If a directory contains a DICOMDIR, we stop descending that way
-	 * and assume that the DICOMDIR catalogs all DICOM files.
-	 * @param dir root directory for search
-	 * @throws IOException
-	 */
-	private synchronized void findDataFiles(final Iterator<File> infiles,
-			final Map<String,String> addCols,
-			final ProgressUpdater progress)
-	throws SQLException {
-		logger.trace("findDataFiles({}, progress", infiles);
-		final Set<File> directories = Sets.newLinkedHashSet();
-
-		progress.initialize("Scanning directories...");   // TODO: localize
-
-		final Connection c = dataSource.getConnection();
-		try {
-			final Statement s = c.createStatement();
-			try {
-				while (infiles.hasNext()) {
-					final File file = infiles.next();
-					if (progress.isCanceled()) {
-						throw new UserCanceledOperationException();
-					}
-					final File cfile;
-					try {
-						cfile = file.getCanonicalFile();
-					} catch (IOException e) {
-						logger.debug("could not canonicalize " + file + ", skipping", e);
-						continue;
-					}
-					if (cfile.isDirectory()) {
-						directories.add(cfile);
-						progress.incrementMax();
-					} else if (DICOMDIR.equals(cfile.getName())) {
-						// If this is a DICOMDIR, it indexes lots of files.
-						try {
-							final DicomDirReader dcd = new DicomDirReader(cfile);
-							try {
-								final File dir = cfile.getParentFile();
-								final Collection<File> fs = readFileSetRecords(dir, dcd, dcd.findFirstRootRecord());
-								progress.incrementMax(fs.size());
-								addAll(s, fs, addCols, progress);
-							} finally {
-								dcd.close();
-							}
-						} catch (IOException e) {
-							logger.info("DICOMDIR processing failed for " + cfile, e);
-						}
-					} else {
-						try {
-							add(s, cfile, addCols);
-						} catch (IOException e) {
-							logger.info("file " + cfile + " not cached", e);
-						}
-						progress.incrementMax();
-						progress.incrementProgress();
-					}
-				}
-
-				// Walk through the given directories and all their subdirectories.
-				// Because directories is a LinkedHashSet, the iterator is FIFO (like a Queue),
-				// but add()ing a directory that's already present doesn't add a second instance.
-				for (Iterator<File> di = directories.iterator(); di.hasNext(); ) {
-					final File dir = di.next();
-					di.remove();
-
-					progress.incrementProgress();
-					try {
-						// This iterator should be only real directories, but filesystem contents change.
-						if (!dir.isDirectory() || !dir.getPath().equals(dir.getCanonicalPath())) {
-							continue;
-						}
-					} catch (IOException e) {
-						continue;
-					}
-
-					if (progress.isCanceled()) {
-						s.executeUpdate(ROLLBACK);
-						return;
-					}
-					progress.setNote(dir.getPath());
-
-					boolean dirsAdded = false;
-
-					final File dcmdir = new File(dir, DICOMDIR);
-					if (dcmdir.exists()) {
-						// If there's a DICOMDIR in this directory, assume that it indexes all files
-						// in this directory and its subdirectories.
-						try {
-							final DicomDirReader dcd = new DicomDirReader(dcmdir);
-							try {
-								final Collection<File> fs = readFileSetRecords(dir, dcd, dcd.findFirstRootRecord());
-								progress.incrementMax(fs.size());
-								addAll(s, fs, addCols, progress);
-							} finally {
-								dcd.close();
-							}
-						} catch (IOException e) {
-							logger.info("DICOMDIR processing failed for " + dcmdir, e);
-						}
-					} else {
-						final File[] contents = dir.listFiles();
-						if (null == contents) {
-							logger.error("Unable to list contents of {}", dir);
-						} else {
-							for (final File file : contents) {
-								try {
-									final File cfile = file.getCanonicalFile();
-									if (file.isDirectory()) {
-										// Try not to follow symbolic links (this is an imperfect kludge)
-										if (cfile.getPath().equals(file.getAbsolutePath())) {
-											directories.add(cfile);
-											progress.incrementMax();
-											dirsAdded = true;
-										}
-									} else {
-										add(s, cfile, addCols);
-									}
-								} catch (IOException ignore) {
-								} finally {
-									progress.incrementProgress();
-								}
-							}
-
-							// If we've added any directories, need to rebuild the iterator.
-							if (dirsAdded) {
-								di = directories.iterator();
-							}
-						}
-					}
-				}
-
-				// Finished without user cancel or exception; commit the db changes
-				s.execute(COMMIT);
-			} catch (UserCanceledOperationException e) {
-				s.execute(ROLLBACK);
-			} catch (SQLException e) {
-				s.execute(ROLLBACK);
-				throw e;
-			} catch (RuntimeException e) {
-				s.execute(ROLLBACK);
-				throw e;
-			} catch (Error e) {
-				s.execute(ROLLBACK);
-				throw e;
-			} finally {
-				s.close();
-			}
-		} finally {
-			c.close();
-		}
-	}
-
-	/**
-	 * Builds an SQL INSERT statement representing adding one resource to the database.
-	 * @param path file path for the resource
-	 * @param dsa DataSetAttrs describing attributes to be extracted
-	 * @param addCols additional column values to set
-	 * @return SQL statement specifying row insertion
-	 */
-	private String buildInsertStatement(final String path, final DataSetAttrs dsa, final Map<String,String> addCols) {
-		final Map<String,String> assignments = Maps.newLinkedHashMap();
-		for (final DicomAttributeIndex index: columns.values()) {
-			try {
-				final String v = dsa.get(index);
-				if (null != v) {
-					assignments.put(index.getColumnName(), v);
-				}
-			} catch (ConversionFailureException skip) {}
-		}
-		if (null != addCols) {
-			assignments.putAll(addCols);
-		}
-
-		final StringBuilder sb = new StringBuilder("INSERT INTO ");
-		sb.append(tableName);
-		sb.append("(path");
-		for (final String col : assignments.keySet()) {
-			sb.append(", ").append(col);
-		}
-
-		sb.append(") VALUES(");
-		sb.append("'").append(StringEscapeUtils.escapeSql(path)).append("'");
-		for (final Map.Entry<String,String> me : assignments.entrySet()) {
-			sb.append(", '").append(StringEscapeUtils.escapeSql(me.getValue())).append("'");
-		}
-		sb.append(");");
-		return sb.toString();
-	}
-
-	/**
-	 * Walks the entries of a DICOMDIR file set to extract the image file information.
-	 */
-	private synchronized Collection<File> readFileSetRecords(final File dir, final DicomDirReader dcd,
-			final DicomObject fsRecord)
-			throws IOException {
-		final List<File> files = Lists.newArrayList();
-
-		for (DicomObject r = fsRecord; r != null; r = dcd.findNextSiblingRecord(r)) try {
-			if (r.contains(Tag.ReferencedFileID)) {
-				// dcm4che breaks fields on the same character used as pathname separator ('\')
-				// this isn't such a bad thing, because we want to use the os-appropriate separator anyway
-				final File file = new File(dir, StringUtils.join(r.getStrings(Tag.ReferencedFileID), File.separatorChar)).getCanonicalFile();
-				assert file.getCanonicalPath().equals(file.getPath());
-				if (file.exists()) {
-					final DirectoryRecord.Type type = DirectoryRecord.Type.getInstance(r.getString(Tag.DirectoryRecordType));
-					if (DirectoryRecord.Type.INSTANCE.equals(type)) {
-						files.add(file);
-					}
-				}
-			}
-
-			final DicomObject child = dcd.findFirstChildRecord(r);
-			if (child != null) {
-				files.addAll(readFileSetRecords(dir, dcd, child));
-			}
-		} catch (IOException e) {   // IOException is bad news for our ability to continue
-			throw e;
-		} catch (Exception e) { // Other exceptions are troubling but not necessarily disasters
-			logger.error("Error reading DICOMDIR " + dir.getPath() + " directory record: " + e.getMessage());
-			logger.error("Record object: " + r);
-		}
-
-		return files;
-	}
-
-	private synchronized void updateCache(final Set<DicomAttributeIndex> tags, final ProgressMonitorI pm)
-	throws SQLException {
-		final Set<DicomAttributeIndex> newTags = Sets.difference(tags, Sets.newHashSet(columns.values()));
-		if (!newTags.isEmpty()) {
-			addTableColumns(tags);
-			recache(tags, pm);
-		}
-	}
-
-	private void addTableColumn(final DicomAttributeIndex index)
-	throws SQLException {
-		if (!columns.containsKey(index)) {
-			final StringBuilder sb = new StringBuilder("ALTER TABLE ");
-			sb.append(tableName).append(" ADD COLUMN ");
-			sb.append(index.getColumnName()).append(" VARCHAR(2048)");
-			final Connection c = dataSource.getConnection();
-			try {
-				final Statement s = c.createStatement();
-				try {
-					s.executeUpdate(sb.toString());
-					s.executeUpdate(COMMIT);
-					columns.put(index, index);
-				} finally {
-					s.close();
-				}
-			} finally {
-				c.close();
-			}
-		}
-	}
-
-	private void addTableColumns(final Iterable<DicomAttributeIndex> indices)
-	throws SQLException {
-		for (final DicomAttributeIndex index : indices) {
-			addTableColumn(index);
-		}
-	}
-
-	private String buildUpdateStatement(final String path, final DataSetAttrs dsa) {
-		final Iterable<String> assignments = Iterables.transform(Iterables.filter(dsa,
-				new Predicate<DicomAttributeIndex>() {
-			public boolean apply(final DicomAttributeIndex i) {
-				return null != dsa.getString(i);
-			}
-		}),
-		new Function<DicomAttributeIndex,String>() {
-			public String apply(final DicomAttributeIndex i) {
-				return String.format("%s='%s'", i.getColumnName(),
-						StringEscapeUtils.escapeSql(dsa.getString(i)));
-			}
-		});
-		if (Iterables.isEmpty(assignments)) {
-			final StringBuilder sb = new StringBuilder("UPDATE ");
-			sb.append(tableName).append(" SET ");
-			Joiner.on(", ").appendTo(sb, assignments);
-			sb.append(" WHERE path='");
-			sb.append(StringEscapeUtils.escapeSql(path));
-			sb.append("';");
-			return sb.toString();
-		} else {
-			return null;
-		}
-	}
-
-
-	/**
-	 * Recache the indicated tags for all files.  This is expensive.
-	 * @param tags
-	 * @param pm
-	 * @throws SQLException
-	 */
-	private void recache(final Collection<DicomAttributeIndex> tags, final ProgressMonitorI pm)
-	throws SQLException {
-		if (tags.isEmpty()) { return; }
-		int progress = 0;
-		if (null != pm) {
-			pm.setMinimum(0);
-			pm.setProgress(progress);
-			pm.setMaximum(getSize());
-		}
-		final Connection c = dataSource.getConnection();
-		try {
-			final Statement s = c.createStatement();
-			try {
-				for (final File f : getDataFiles()) {
-					// Try reading the file as a DICOM object.
-					final DataSetAttrs attrs;
-					try {
-						attrs = new DataSetAttrs(f, tags);
-					} catch (IOException e) {
-						if (null != pm) {
-							pm.setProgress(++progress);
-						}
-						continue;   // not a DICOM object; move on to next file
-					}
-
-					// Add this file and all current tags to the db
-					final String insert = buildUpdateStatement(f.getPath(), attrs);
-					if (null != insert) {
-						final int updated = s.executeUpdate(insert);
-						s.executeUpdate(COMMIT);
-						assert 1 == updated;
-					}
-					if (null != pm) {
-						pm.setProgress(++progress);
-					}
-				}
-			} finally {
-				s.close();
-			}
-		} finally {
-			c.close();
-		}
-	}
-
-	private static TransferCapability[] extractTransferCapabilities(final String role, final ResultSet rs)
-	throws SQLException {
-		final Map<String,Set<String>> tcmap = Maps.newLinkedHashMap();
-		while (rs.next()) {
-			final String scuid = rs.getString(1);
-			if (!tcmap.containsKey(scuid)) {
-				tcmap.put(scuid, new LinkedHashSet<String>());
-			}
-			tcmap.get(scuid).add(rs.getString(2));
-		}
-		final List<TransferCapability> tcs = Lists.newArrayList();
-		for (Map.Entry<String,Set<String>> e : tcmap.entrySet()) {
-			tcs.add(new TransferCapability(e.getKey(), e.getValue().toArray(new String[0]), role));
-		}
-		return tcs.toArray(new TransferCapability[0]);
-	}
-
-
-	public void dumpTable(final PrintStream out) throws SQLException {
-		final Connection c = dataSource.getConnection();
-		try {
-			final Statement s = c.createStatement();
-			try {
-				final ResultSet rs = s.executeQuery("SELECT * FROM " + tableName);
-				try {
-					final ResultSetMetaData md = rs.getMetaData();
-					for (int i = 1; i <= md.getColumnCount(); i++) {
-						out.print(md.getColumnLabel(i));
-						out.print("\t");
-					}
-					out.println();
-					while (rs.next()) {
-						for (int i = 1; i <= md.getColumnCount(); i++) {
-							out.print(rs.getString(i));
-							out.print("\t");
-						}
-						out.println();
-					}
-				} finally {
-					rs.close();
-				}
-			} finally {
-				s.close();
-			}
-		} finally {
-			c.close();
-		}
-	}
+    private static final String tableName = "Attributes";
+    private static final String DICOMDIR = "DICOMDIR";
+
+    private static final String DBPREFIX = "org.nrg.dcm";
+    private static final String DBSUFFIX = "-db";
+    private static final String PROP_RETAIN_DB = "org.nrg.DicomDB.retain-db";
+
+    private static final String COMMIT = "COMMIT";
+    private static final String ROLLBACK = "ROLLBACK";
+
+    private static final Map<DicomAttributeIndex,String> UNCONSTRAINED = Collections.emptyMap();
+    private static final ProgressUpdaterFactory progressUpdaterFactory = ProgressUpdaterFactory.getFactory();
+
+    private final Logger logger = LoggerFactory.getLogger(EnumeratedMetadataStore.class);
+    private final Collection<Closeable> closeHandlers = Lists.newArrayList();
+
+    private final DataSource dataSource;
+
+    private final SortedMap<DicomAttributeIndex,DicomAttributeIndex> columns;
+
+
+    private static DataSource buildHSQLDataSource(final Map<String,String> options,
+            final Collection<Closeable> closeHandlers)
+    throws IOException {
+        //  don't need this file, but we use the name
+        final File dbf = File.createTempFile(DBPREFIX, DBSUFFIX);
+        dbf.deleteOnExit(); // add delete on exit in case this thread dies
+
+        final StringBuilder sb = new StringBuilder("jdbc:hsqldb:file:");
+        sb.append(dbf.getPath());
+        for (final String opt : options.keySet()) {
+            sb.append(";");
+            sb.append(opt);
+            sb.append("=");
+            sb.append(options.get(opt));
+        }
+
+        final String user = "sa";
+        final String password = "";
+
+        try {
+            Class.forName("org.hsqldb.jdbcDriver");
+        } catch (ClassNotFoundException e) {
+            throw new RuntimeException(e);
+        }
+        final jdbcDataSource hsqlDataSource = new jdbcDataSource();
+        hsqlDataSource.setDatabase(sb.toString());
+        hsqlDataSource.setUser(user);
+        hsqlDataSource.setPassword(password);
+
+        final Collection<File> dbfiles = Lists.newArrayList();
+        for (final String suffix : Arrays.asList("", ".properties", ".script", ".data", ".backup", ".log", ".lck")) {
+            final File f = new File(dbf.getPath() + suffix);
+            dbfiles.add(f);
+        }
+
+        if (! "true".equals(System.getProperty(PROP_RETAIN_DB))) {
+            for (final File f : dbfiles) {
+                f.deleteOnExit();
+            }
+            closeHandlers.add(new Closeable() { 
+                public void close() {
+                    for (final File f : dbfiles) { f.delete(); }
+                }
+            });
+        }
+        closeHandlers.add(new Closeable() {
+            public void close()  {
+                try {
+                    final Connection c = hsqlDataSource.getConnection();
+                    try {
+                        final Statement s = c.createStatement();
+                        try {
+                            s.executeUpdate("SHUTDOWN IMMEDIATELY");
+                        } finally {
+                            s.close();
+                        }
+                    } finally {
+                        c.close();
+                    }
+                } catch (SQLException e) {
+                    LoggerFactory.getLogger(EnumeratedMetadataStore.class).error("Unable to shut down database", e);
+                }
+            }
+        });
+
+        return hsqlDataSource;
+    }
+
+    /**
+     * Creates an HSQLDB-backed EnumeratedMetadataStore. The backing database files are placed in
+     * ${java.io.tmpdir} and are removed when the store's close() method is called, or at exit,
+     * if close() is not called.
+     * @param indices DICOM attributes to be stored
+     * @param addCols additional table columns to be defined
+     * @return new, HSQLDB-backed EnumeratedMetadataStore object
+     * @throws IOException
+     * @throws SQLException
+     */
+    public static EnumeratedMetadataStore createHSQLDBBacked(final Iterable<DicomAttributeIndex> indices, final Iterable<String> addCols)
+    throws IOException,SQLException {
+        final Collection<Closeable> closeHandlers = Lists.newArrayListWithExpectedSize(2);
+        final DataSource ds = buildHSQLDataSource(new LinkedHashMap<String,String>(), closeHandlers);
+        final EnumeratedMetadataStore s = new EnumeratedMetadataStore(ds, indices, addCols);
+        s.closeHandlers.addAll(closeHandlers);
+        return s;
+    }
+
+    /**
+     * Creates an HSQLDB-backed EnumeratedMetadataStore. The backing database files are placed in
+     * ${java.io.tmpdir} and are removed when the store's close() method is called, or at exit,
+     * if close() is not called.
+     * @param indices DICOM attributes to be stored
+     * @return new, HSQLDB-backed EnumeratedMetadataStore object
+     * @throws IOException
+     * @throws SQLException
+     */
+    public static EnumeratedMetadataStore createHSQLDBBacked(final Iterable<DicomAttributeIndex> indices)
+    throws IOException,SQLException {
+        return createHSQLDBBacked(indices, null);
+    }
+
+    public EnumeratedMetadataStore(final DataSource dataSource, final Iterable<DicomAttributeIndex> indices,
+            final Iterable<String> addCols)
+    throws IOException,SQLException {
+        columns = new TreeMap<DicomAttributeIndex,DicomAttributeIndex>(
+                new Comparator<DicomAttributeIndex>() {
+                    public int compare(DicomAttributeIndex i0, DicomAttributeIndex i1) {
+                        return i0.getColumnName().compareTo(i1.getColumnName());
+                    }
+                });
+
+        columns.put(SOPClassUID, SOPClassUID);
+        columns.put(TransferSyntaxUID, TransferSyntaxUID);
+        columns.put(StudyInstanceUID, StudyInstanceUID);
+        columns.put(SeriesInstanceUID, SeriesInstanceUID);
+
+        for (final DicomAttributeIndex i : indices) {
+            columns.put(i, i);
+        }
+
+        final StringBuilder createTable = new StringBuilder("CREATE TABLE ");
+        createTable.append(tableName);
+        createTable.append(" ( path VARCHAR(4096) PRIMARY KEY");
+        if (null != addCols) {
+            for (final String columnName : addCols) {
+                createTable.append(", ").append(columnName).append(" VARCHAR(1024)");
+            }
+        }
+        for (final DicomAttributeIndex i : columns.keySet()) {
+            createTable.append(", ").append(i.getColumnName()).append(" VARCHAR(1024)");
+        }
+        createTable.append(" );");
+        logger.trace("SQL command: {}", createTable);
+
+        this.dataSource = dataSource;
+
+        final Connection c = dataSource.getConnection();
+        try {
+            c.setAutoCommit(false);
+
+            final Statement statement = c.createStatement();
+            try {
+                statement.executeUpdate(createTable.toString());
+                statement.executeUpdate("CREATE INDEX study_idx ON " + tableName + " (StudyInstanceUID);");
+                statement.executeUpdate("CREATE INDEX series_idx ON " + tableName + " (SeriesInstanceUID);");
+            } finally {
+                statement.close();
+            }
+        } finally {
+            c.close();
+        }
+    }
+
+    private static final class UserCanceledOperationException extends Exception {
+        private static final long serialVersionUID = 1L;
+    }
+
+    /**
+     * Uses the given Statement to add the given attributes from the given file
+     * to the store. Does NOT commit the change.
+     * @param s SQL Statement
+     * @param f DICOM file (must be canonical)
+     * @param attrs attributes from the file
+     * @param addCols additional column values
+     * @throws IOException
+     * @throws SQLException
+     */
+    private void add(final Statement s, final File f, final DataSetAttrs attrs, final Map<String,String> addCols)
+    throws IOException,SQLException {
+        if (f.isDirectory() || !f.getPath().equals(f.getCanonicalPath())) {
+            throw new IllegalArgumentException("must be a canonical path for a DICOM file");
+        }
+        final String insert = buildInsertStatement(f.getPath(), attrs, addCols);
+        logger.trace("add: {}", insert);
+        try {
+            final int updated = s.executeUpdate(insert);
+            assert 1 == updated;
+        } catch (SQLException ignore) {
+            // most likely a multiple addition
+            // TODO: can we verify this?
+        }
+    }
+
+    private void add(final Statement s, final File f, final Map<String,String> addCols)
+    throws IOException,SQLException {
+        add(s, f, new DataSetAttrs(f, columns.keySet()), addCols);
+    }
+
+    private void addAll(final Statement s, final Iterable<File> fs,
+            final Map<String,String> addCols, final ProgressUpdater progress)
+    throws UserCanceledOperationException,SQLException {
+        for (final File f : fs) {
+            if (progress.isCanceled()) {
+                throw new UserCanceledOperationException();
+            }
+            try {
+                add(s, f, new DataSetAttrs(f, columns.keySet()), addCols);
+            } catch (IOException e) {
+                logger.info("file " + f + " not cached", e);
+            }
+            progress.incrementProgress();
+        }
+    }
+
+    /*
+     * (non-Javadoc)
+     * @see org.nrg.dcm.DicomMetadataStore#add(java.io.File, org.dcm4che2.data.DicomObject, java.util.Map)
+     */
+    public void add(final File f, final DicomObject o, final Map<String,String> addCols)
+    throws IOException,SQLException {
+        final Connection c = dataSource.getConnection();
+        try {
+            final Statement s = c.createStatement();
+            try {
+                add(s, f.getCanonicalFile(), new DataSetAttrs(o, columns.keySet()), addCols);
+            } finally {
+                s.close();
+            }
+        } finally {
+            c.close();
+        }
+    }
+
+    /*
+     * (non-Javadoc)
+     * @see org.nrg.dcm.DicomMetadataStore#add(java.io.File, org.dcm4che2.data.DicomObject)
+     */
+    public void add(final File f, final DicomObject o) throws IOException,SQLException {
+        add(f, o, null);
+    }
+
+    /*
+     * (non-Javadoc)
+     * @see org.nrg.dcm.DicomMetadataStore#add(java.lang.Iterable, java.util.Map, org.nrg.progress.ProgressMonitorI)
+     */
+    public void add(final Iterable<File> files, final Map<String,String> addCols, final ProgressMonitorI pm)
+    throws IOException, SQLException {
+        findDataFiles(files, addCols, progressUpdaterFactory.build(files, pm));
+    }
+
+    /*
+     * (non-Javadoc)
+     * @see org.nrg.dcm.DicomMetadataStore#add(java.lang.Iterable, org.nrg.progress.ProgressMonitorI)
+     */
+    public void add(final Iterable<File> files, ProgressMonitorI pm) throws IOException,SQLException {
+        findDataFiles(files, null, progressUpdaterFactory.build(files, pm));
+    }
+
+    /*
+     * (non-Javadoc)
+     * @see org.nrg.dcm.DicomMetadataStore#add(java.lang.Iterable, java.util.Map)
+     */
+    public void add(final Iterable<File> files, final Map<String,String> addCols) throws IOException, SQLException {
+        findDataFiles(files, addCols, new NullProgressUpdater());
+    }
+
+    /*
+     * (non-Javadoc)
+     * @see org.nrg.dcm.DicomMetadataStore#add(java.lang.Iterable)
+     */
+    public void add(final Iterable<File> files) throws IOException,SQLException {
+        findDataFiles(files, null, new NullProgressUpdater());
+    }
+
+    /*
+     * (non-Javadoc)
+     * @see java.io.Closeable#close()
+     */
+    public void close()  {
+        for (final Closeable closeable: closeHandlers) {
+            try {
+                closeable.close();
+            } catch (IOException e) {
+                logger.error("close handler failed", e);
+            }
+        }
+    }
+
+    /*
+     * (non-Javadoc)
+     * @see org.nrg.dcm.DicomMetadataStore#remove(java.util.Map)
+     */
+    public void remove(final Map<?,String> constraints) throws SQLException {
+        final StringBuilder sb = new StringBuilder("DELETE FROM ");
+        sb.append(tableName);
+        appendConstraints(sb, translateConstraints(constraints));
+        final Connection c = dataSource.getConnection();
+        try {
+            final Statement s = c.createStatement();
+            try {
+                final int count = s.executeUpdate(sb.toString());
+                s.executeUpdate(COMMIT);
+                logger.trace("Removed " + count + " objects");
+            } finally {
+                s.close();
+            }
+        } finally {
+            c.close();
+        }
+    }
+
+    /*
+     * (non-Javadoc)
+     * @see org.nrg.dcm.DicomMetadataStore#remove(java.lang.Iterable)
+     */
+    public void remove(final Iterable<File> files) throws SQLException {
+        if (!files.iterator().hasNext()) {
+            return;
+        }
+        final StringBuilder sb = new StringBuilder("DELETE FROM ");
+        sb.append(tableName);
+        sb.append(" WHERE path IN (");
+        Joiner.on(",").appendTo(sb, Iterables.transform(files, new Function<File,String>() {
+            public String apply(final File f) {
+                return "'" + f.getPath() + "'";
+            }
+        }));
+        sb.append(")");
+        final Connection c = dataSource.getConnection();
+        try {
+            final Statement s = c.createStatement();
+            try {
+                final int count = s.executeUpdate(sb.toString());
+                logger.debug("{} files removed", count);
+                s.executeUpdate(COMMIT);
+            } finally {
+                s.close();
+            }
+        } finally {
+            c.close();
+        }
+    }
+
+
+    /* (non-Javadoc)
+     * @see org.nrg.dcm.DicomMetadataStore#getDataFiles()
+     */
+    public Set<File> getDataFiles() throws SQLException {
+        final Connection c = dataSource.getConnection();
+        try {
+            final Statement s = c.createStatement();
+            try {
+                final ResultSet rs = s.executeQuery("SELECT path FROM " + tableName);
+                try {
+                    final Set<File> files = Sets.newLinkedHashSet();
+                    while (rs.next()) {
+                        files.add(new File(rs.getString(1)));
+                    }
+                    return files;
+                } finally {
+                    rs.close();
+                }
+            } finally {
+                s.close();
+            }
+        } finally {
+            c.close();
+        }
+    }
+
+    /* (non-Javadoc)
+     * @see org.nrg.dcm.DicomMetadataStore#getFilesForValues(java.util.Map, java.util.Map)
+     */
+    public Set<File> getFilesForValues(Map<?,String> values,
+            Map<DicomAttributeIndex,ConversionFailureException> failed) throws IOException,
+            SQLException {
+        if (values.isEmpty()) {       // special case: no constraints means all files
+            return getDataFiles();
+        }
+
+        final Set<DicomAttributeIndex> tags = Sets.newHashSetWithExpectedSize(values.size());
+        final Map<String,String> constraints = translateConstraints(values, tags);
+        updateCache(tags, null);
+
+        final StringBuilder sb = new StringBuilder("SELECT path FROM ");
+        sb.append(tableName);
+        appendConstraints(sb, constraints);
+
+        final Connection c = dataSource.getConnection();
+        try {
+            final Statement s = c.createStatement();
+            try {
+                final ResultSet rs = s.executeQuery(sb.toString());
+                try {
+                    final Set<File> files = Sets.newLinkedHashSet();
+                    while (rs.next()) {
+                        final String path = rs.getString(1);
+                        if (rs.wasNull()) throw new IOException("NULL path value in cache");
+                        assert path != null;
+                        files.add(new File(path));
+                    }
+                    return files;
+                } finally {
+                    rs.close();
+                }
+            } finally {
+                s.close();
+            }
+        } finally {
+            c.close();
+        }
+    }
+
+    /* (non-Javadoc)
+     * @see org.nrg.dcm.DicomMetadataStore#getSize()
+     */
+    public int getSize() throws SQLException {
+        final Connection c = dataSource.getConnection();
+        try {
+            final Statement s = c.createStatement();
+            try {
+                final ResultSet rs = s.executeQuery("SELECT COUNT(*) FROM " + tableName);
+                try {
+                    rs.next();
+                    return rs.getInt(1);
+                } finally {
+                    rs.close();
+                }
+            } finally {
+                s.close();
+            }
+        } finally {
+            c.close();
+        }
+    }
+
+    /* (non-Javadoc)
+     * @see org.nrg.dcm.DicomMetadataStore#getTransferCapabilities(java.lang.String, java.util.Map)
+     */
+    public TransferCapability[] getTransferCapabilities(final String role, final Map<?,String> constraints)
+    throws SQLException {
+        final StringBuilder sb = new StringBuilder("SELECT DISTINCT SOPClassUID, TransferSyntaxUID FROM ");
+        sb.append(tableName);
+        appendConstraints(sb, translateConstraints(constraints));
+        final Connection c = dataSource.getConnection();
+        try {
+            final Statement s = c.createStatement();
+            try {
+                final ResultSet rs = s.executeQuery(sb.toString());
+                try {
+                    return extractTransferCapabilities(role, rs);
+                } finally {
+                    rs.close();
+                }
+            } finally {
+                s.close();
+            }
+        } finally {
+            c.close();
+        }
+    }
+
+    /* (non-Javadoc)
+     * @see org.nrg.dcm.DicomMetadataStore#getTransferCapabilities(java.lang.String, java.lang.Iterable)
+     */
+    public TransferCapability[] getTransferCapabilities(String role,
+            Iterable<File> files) throws SQLException {
+        final StringBuilder sb = new StringBuilder("SELECT DISTINCT SOPClassUID, TransferSyntaxUID FROM ");
+        sb.append(tableName).append(" WHERE path IN ('");
+        Joiner.on("','").appendTo(sb, Iterables.transform(files, new Function<File,String>() {
+            public String apply(final File f) {
+                return f.getPath();
+            }
+        }));
+        sb.append("')");
+
+        final Connection c = dataSource.getConnection();
+        try {
+            final Statement s = c.createStatement();
+            try {
+                final ResultSet rs = s.executeQuery(sb.toString());
+                try {
+                    return extractTransferCapabilities(role, rs);
+                } finally {
+                    rs.close();
+                }
+            } finally {
+                s.close();
+            }
+        } finally {
+            c.close();
+        }
+    }
+
+    /* (non-Javadoc)
+     * @see org.nrg.dcm.DicomMetadataStore#getUniqueCombinations(java.util.Collection, java.util.Map)
+     */
+    public Set<Map<DicomAttributeIndex,String>> getUniqueCombinations(
+            final Collection<DicomAttributeIndex> tags, final Map<DicomAttributeIndex,ConversionFailureException> failed)
+            throws IOException, SQLException {
+        return getUniqueCombinationsGivenValues(UNCONSTRAINED, tags, failed);
+    }
+
+    /* (non-Javadoc)
+     * @see org.nrg.dcm.DicomMetadataStore#getUniqueCombinationsGivenValues(java.util.Map, java.util.Collection, java.util.Map)
+     */
+    public Set<Map<DicomAttributeIndex,String>> getUniqueCombinationsGivenValues(
+            final Map<?,String> given, final Collection<DicomAttributeIndex> requested,
+            final Map<DicomAttributeIndex,ConversionFailureException> failed)
+            throws IOException,SQLException {
+        if (requested.isEmpty()) {
+            return Collections.emptySet();
+        }
+
+
+        final Set<DicomAttributeIndex> tags = Sets.newLinkedHashSet();
+        tags.addAll(requested);
+        final Map<String,String> constraints = translateConstraints(given, tags);
+        updateCache(tags, null);
+
+        final List<DicomAttributeIndex> req = Lists.newArrayList(requested);
+        StringBuilder sb = new StringBuilder("SELECT DISTINCT ");
+        final Joiner joiner = Joiner.on(", ");
+        joiner.appendTo(sb, Iterables.transform(req,
+                new Function<DicomAttributeIndex,String>() {
+            public String apply(final DicomAttributeIndex i) {
+                return columns.get(i).getColumnName();
+            }
+        }));
+
+        sb.append(" FROM ");
+        sb.append(tableName);
+        appendConstraints(sb, constraints);
+
+        final Set<Map<DicomAttributeIndex,String>> combs = Sets.newHashSet();
+        final Connection c = dataSource.getConnection();
+        try {
+            final Statement s = c.createStatement();
+            try {
+                final ResultSet rs = s.executeQuery(sb.toString());
+                try {
+                    while (rs.next()) {
+                        final Map<DicomAttributeIndex,String> vals = Maps.newHashMap();
+                        int i = 1;
+                        for (final DicomAttributeIndex index : req) {
+                            final String val = rs.getString(i++);
+                            if (val != null) {
+                                vals.put(columns.get(index),val);
+                            }
+                        }
+                        combs.add(vals);
+                    }
+                    return combs;
+                } finally {
+                    rs.close();
+                }
+            } finally {
+                s.close();
+            }
+        } finally {
+            c.close();
+        }
+    }
+
+    /* (non-Javadoc)
+     * @see org.nrg.dcm.DicomMetadataStore#getUniqueValues(int)
+     */
+    public Set<String> getUniqueValues(final DicomAttributeIndex index)
+    throws ConversionFailureException,IOException,SQLException {
+        final Map<DicomAttributeIndex,ConversionFailureException> failed = Maps.newHashMap();
+        final SetMultimap<DicomAttributeIndex,String> values = getUniqueValues(Collections.singleton(index), failed);
+        if (failed.isEmpty()) {
+            return values.get(index);
+        } else {
+            throw failed.get(index);
+        }
+    }
+
+    /* (non-Javadoc)
+     * @see org.nrg.dcm.DicomMetadataStore#getUniqueValues(java.util.Collection, java.util.Map)
+     */
+    public SetMultimap<DicomAttributeIndex,String> getUniqueValues(final Collection<DicomAttributeIndex> tags,
+            final Map<DicomAttributeIndex,ConversionFailureException> failed)
+            throws IOException,SQLException {
+        final Map<DicomAttributeIndex,String> constraints = Collections.emptyMap();
+        return getUniqueValuesGiven(constraints, tags, failed);
+    }
+
+    /*
+     * (non-Javadoc)
+     * @see org.nrg.dcm.DicomMetadataStore#getUniqueValuesGiven(java.util.Map, java.util.Collection, java.util.Map)
+     */
+    public SetMultimap<DicomAttributeIndex,String> getUniqueValuesGiven(Map<?,String> given,
+            Collection<DicomAttributeIndex> requested, Map<DicomAttributeIndex,ConversionFailureException> failed)
+            throws IOException,SQLException {
+        if (requested.isEmpty()) {
+            return ImmutableSetMultimap.of();
+        }
+        updateCache(Sets.newLinkedHashSet(requested), null);
+        final StringBuilder sb = new StringBuilder("SELECT DISTINCT ");
+        final Joiner joiner = Joiner.on(",");
+        joiner.appendTo(sb, Iterables.transform(requested,
+                new Function<DicomAttributeIndex,String>() {
+            public String apply(final DicomAttributeIndex i) {
+                return i.getColumnName();
+            }
+        }));
+        sb.append(" FROM ").append(tableName);
+        appendConstraints(sb, translateConstraints(given));
+
+        final SetMultimap<DicomAttributeIndex,String> values = HashMultimap.create();
+        final Connection c = dataSource.getConnection();
+        try {
+            final Statement s = c.createStatement();
+            try {
+                final ResultSet rs = s.executeQuery(sb.toString());
+                try {
+                    while (rs.next()) {
+                        int i = 0;
+                        for (final DicomAttributeIndex tag : requested) {
+                            values.put(tag, rs.getString(++i));
+                        }
+                    }
+                    return values;
+                } finally {
+                    rs.close();
+                }
+            } finally {
+                s.close();
+            }
+        } finally {
+            c.close();
+        }
+    }
+
+    public Map<File,Map<DicomAttributeIndex,String>>
+    getValuesForFilesMatching(final Collection<DicomAttributeIndex> tags,
+            final Map<?,String> constraints)
+            throws SQLException {
+        // Make a local copy to protect against asynchronous changes
+        final Set<DicomAttributeIndex> ts = ImmutableSet.copyOf(tags);
+
+        updateCache(ts, null);
+
+        final StringBuilder sb = new StringBuilder("SELECT path");
+        for (final DicomAttributeIndex tag : ts) {
+            sb.append(", ").append(tag.getColumnName());
+        }
+        sb.append(" FROM ").append(tableName);
+        appendConstraints(sb, translateConstraints(constraints));
+
+        final Connection c = dataSource.getConnection();
+        try {
+            final Statement s = c.createStatement();
+            try {
+                final ResultSet rs = s.executeQuery(sb.toString());
+                try {
+                    final Map<File,Map<DicomAttributeIndex,String>> values = Maps.newLinkedHashMap();
+                    while (rs.next()) {
+                        final Map<DicomAttributeIndex,String> fvs = Maps.newLinkedHashMap();
+                        values.put(new File(rs.getString(1)), fvs);
+                        int i = 2;
+                        for (final DicomAttributeIndex tag : ts) {
+                            fvs.put(tag, rs.getString(i++));
+                        }
+                    }
+                    return values;
+                } finally {
+                    rs.close();
+                }
+            } finally {
+                s.close();
+            }
+        } finally {
+            c.close();
+        }
+    }
+
+    private Map<String,String> translateConstraints(final Map<?,String> constraints,
+            final Collection<DicomAttributeIndex> dicomAttributes) {
+        final Map<String,String> translated = Maps.newLinkedHashMap();
+        for (final Map.Entry<?,String> me : constraints.entrySet()) {
+            final Object key = me.getKey();
+            if (key instanceof String) {
+                translated.put((String)key, me.getValue());
+            } else if (key instanceof DicomAttributeIndex) {
+                final DicomAttributeIndex i = (DicomAttributeIndex)key;
+                translated.put(i.getColumnName(), me.getValue());
+                if (null != dicomAttributes) {
+                    dicomAttributes.add(i);
+                }
+            }
+        }
+        return translated;
+    }
+
+    private Map<String,String> translateConstraints(final Map<?,String> constraints) {
+        return translateConstraints(constraints, null);
+    }
+
+    /**
+     * Appends a WHERE clause for the given value constraints to the given StringBuilder
+     * @param sb destination for the WHERE clause
+     * @param constraints columnName->value constraints for the WHERE clause
+     * @return sb
+     */
+    private StringBuilder appendConstraints(final StringBuilder sb,
+            final Map<String,String> constraints) {
+        if (!constraints.isEmpty()) {
+            sb.append(" WHERE ");
+            final Joiner joiner = Joiner.on(" AND ");
+            joiner.appendTo(sb, Iterables.transform(constraints.entrySet(),
+                    new Function<Map.Entry<String,String>,String>() {
+                public String apply(final Map.Entry<String,String> me) {
+                    return String.format("%s='%s'", me.getKey(), StringEscapeUtils.escapeSql(me.getValue()));
+                }
+            }));
+        }
+        return sb;   
+    }
+
+    private void findDataFiles(final Iterable<File> infiles, final Map<String,String> addCols, final ProgressUpdater progress)
+    throws SQLException {
+        logger.trace("findDataFiles({}, progress)", infiles);
+        findDataFiles(infiles.iterator(), addCols, progress);
+    }
+
+    /**
+     * Walks the given files to find DICOM files.
+     * If a directory contains a DICOMDIR, we stop descending that way
+     * and assume that the DICOMDIR catalogs all DICOM files.
+     * @param dir root directory for search
+     * @throws IOException
+     */
+    private synchronized void findDataFiles(final Iterator<File> infiles,
+            final Map<String,String> addCols,
+            final ProgressUpdater progress)
+    throws SQLException {
+        logger.trace("findDataFiles({}, progress", infiles);
+        final Set<File> directories = Sets.newLinkedHashSet();
+
+        progress.initialize("Scanning directories...");   // TODO: localize
+
+        final Connection c = dataSource.getConnection();
+        try {
+            final Statement s = c.createStatement();
+            try {
+                while (infiles.hasNext()) {
+                    final File file = infiles.next();
+                    if (progress.isCanceled()) {
+                        throw new UserCanceledOperationException();
+                    }
+                    final File cfile;
+                    try {
+                        cfile = file.getCanonicalFile();
+                    } catch (IOException e) {
+                        logger.debug("could not canonicalize " + file + ", skipping", e);
+                        continue;
+                    }
+                    if (cfile.isDirectory()) {
+                        directories.add(cfile);
+                        progress.incrementMax();
+                    } else if (DICOMDIR.equals(cfile.getName())) {
+                        // If this is a DICOMDIR, it indexes lots of files.
+                        try {
+                            final DicomDirReader dcd = new DicomDirReader(cfile);
+                            try {
+                                final File dir = cfile.getParentFile();
+                                final Collection<File> fs = readFileSetRecords(dir, dcd, dcd.findFirstRootRecord());
+                                progress.incrementMax(fs.size());
+                                addAll(s, fs, addCols, progress);
+                            } finally {
+                                dcd.close();
+                            }
+                        } catch (IOException e) {
+                            logger.info("DICOMDIR processing failed for " + cfile, e);
+                        }
+                    } else {
+                        try {
+                            add(s, cfile, addCols);
+                        } catch (IOException e) {
+                            logger.info("file " + cfile + " not cached", e);
+                        }
+                        progress.incrementMax();
+                        progress.incrementProgress();
+                    }
+                }
+
+                // Walk through the given directories and all their subdirectories.
+                // Because directories is a LinkedHashSet, the iterator is FIFO (like a Queue),
+                // but add()ing a directory that's already present doesn't add a second instance.
+                for (Iterator<File> di = directories.iterator(); di.hasNext(); ) {
+                    final File dir = di.next();
+                    di.remove();
+
+                    progress.incrementProgress();
+                    try {
+                        // This iterator should be only real directories, but filesystem contents change.
+                        if (!dir.isDirectory() || !dir.getPath().equals(dir.getCanonicalPath())) {
+                            continue;
+                        }
+                    } catch (IOException e) {
+                        continue;
+                    }
+
+                    if (progress.isCanceled()) {
+                        s.executeUpdate(ROLLBACK);
+                        return;
+                    }
+                    progress.setNote(dir.getPath());
+
+                    boolean dirsAdded = false;
+
+                    final File dcmdir = new File(dir, DICOMDIR);
+                    if (dcmdir.exists()) {
+                        // If there's a DICOMDIR in this directory, assume that it indexes all files
+                        // in this directory and its subdirectories.
+                        try {
+                            final DicomDirReader dcd = new DicomDirReader(dcmdir);
+                            try {
+                                final Collection<File> fs = readFileSetRecords(dir, dcd, dcd.findFirstRootRecord());
+                                progress.incrementMax(fs.size());
+                                addAll(s, fs, addCols, progress);
+                            } finally {
+                                dcd.close();
+                            }
+                        } catch (IOException e) {
+                            logger.info("DICOMDIR processing failed for " + dcmdir, e);
+                        }
+                    } else {
+                        final File[] contents = dir.listFiles();
+                        if (null == contents) {
+                            logger.error("Unable to list contents of {}", dir);
+                        } else {
+                            for (final File file : contents) {
+                                try {
+                                    final File cfile = file.getCanonicalFile();
+                                    if (file.isDirectory()) {
+                                        // Try not to follow symbolic links (this is an imperfect kludge)
+                                        if (cfile.getPath().equals(file.getAbsolutePath())) {
+                                            directories.add(cfile);
+                                            progress.incrementMax();
+                                            dirsAdded = true;
+                                        }
+                                    } else {
+                                        add(s, cfile, addCols);
+                                    }
+                                } catch (IOException ignore) {
+                                } finally {
+                                    progress.incrementProgress();
+                                }
+                            }
+
+                            // If we've added any directories, need to rebuild the iterator.
+                            if (dirsAdded) {
+                                di = directories.iterator();
+                            }
+                        }
+                    }
+                }
+
+                // Finished without user cancel or exception; commit the db changes
+                s.execute(COMMIT);
+            } catch (UserCanceledOperationException e) {
+                s.execute(ROLLBACK);
+            } catch (SQLException e) {
+                s.execute(ROLLBACK);
+                throw e;
+            } catch (RuntimeException e) {
+                s.execute(ROLLBACK);
+                throw e;
+            } catch (Error e) {
+                s.execute(ROLLBACK);
+                throw e;
+            } finally {
+                s.close();
+            }
+        } finally {
+            c.close();
+        }
+    }
+
+    /**
+     * Builds an SQL INSERT statement representing adding one resource to the database.
+     * @param path file path for the resource
+     * @param dsa DataSetAttrs describing attributes to be extracted
+     * @param addCols additional column values to set
+     * @return SQL statement specifying row insertion
+     */
+    private String buildInsertStatement(final String path, final DataSetAttrs dsa, final Map<String,String> addCols) {
+        final Map<String,String> assignments = Maps.newLinkedHashMap();
+        for (final DicomAttributeIndex index: columns.values()) {
+            try {
+                final String v = dsa.get(index);
+                if (null != v) {
+                    assignments.put(index.getColumnName(), v);
+                }
+            } catch (ConversionFailureException skip) {}
+        }
+        if (null != addCols) {
+            assignments.putAll(addCols);
+        }
+
+        final StringBuilder sb = new StringBuilder("INSERT INTO ");
+        sb.append(tableName);
+        sb.append("(path");
+        for (final String col : assignments.keySet()) {
+            sb.append(", ").append(col);
+        }
+
+        sb.append(") VALUES(");
+        sb.append("'").append(StringEscapeUtils.escapeSql(path)).append("'");
+        for (final Map.Entry<String,String> me : assignments.entrySet()) {
+            sb.append(", '").append(StringEscapeUtils.escapeSql(me.getValue())).append("'");
+        }
+        sb.append(");");
+        return sb.toString();
+    }
+
+    /**
+     * Walks the entries of a DICOMDIR file set to extract the image file information.
+     */
+    private synchronized Collection<File> readFileSetRecords(final File dir, final DicomDirReader dcd,
+            final DicomObject fsRecord)
+            throws IOException {
+        final List<File> files = Lists.newArrayList();
+
+        for (DicomObject r = fsRecord; r != null; r = dcd.findNextSiblingRecord(r)) try {
+            if (r.contains(Tag.ReferencedFileID)) {
+                // dcm4che breaks fields on the same character used as pathname separator ('\')
+                // this isn't such a bad thing, because we want to use the os-appropriate separator anyway
+                final File file = new File(dir, StringUtils.join(r.getStrings(Tag.ReferencedFileID), File.separatorChar)).getCanonicalFile();
+                assert file.getCanonicalPath().equals(file.getPath());
+                if (file.exists()) {
+                    final DirectoryRecord.Type type = DirectoryRecord.Type.getInstance(r.getString(Tag.DirectoryRecordType));
+                    if (DirectoryRecord.Type.INSTANCE.equals(type)) {
+                        files.add(file);
+                    }
+                }
+            }
+
+            final DicomObject child = dcd.findFirstChildRecord(r);
+            if (child != null) {
+                files.addAll(readFileSetRecords(dir, dcd, child));
+            }
+        } catch (IOException e) {   // IOException is bad news for our ability to continue
+            throw e;
+        } catch (Exception e) { // Other exceptions are troubling but not necessarily disasters
+            logger.error("Error reading DICOMDIR " + dir.getPath() + " directory record: " + e.getMessage());
+            logger.error("Record object: " + r);
+        }
+
+        return files;
+    }
+
+    private synchronized void updateCache(final Set<DicomAttributeIndex> tags, final ProgressMonitorI pm)
+    throws SQLException {
+        final Set<DicomAttributeIndex> newTags = Sets.difference(tags, Sets.newHashSet(columns.values()));
+        if (!newTags.isEmpty()) {
+            addTableColumns(tags);
+            recache(tags, pm);
+        }
+    }
+
+    private void addTableColumn(final DicomAttributeIndex index)
+    throws SQLException {
+        if (!columns.containsKey(index)) {
+            final StringBuilder sb = new StringBuilder("ALTER TABLE ");
+            sb.append(tableName).append(" ADD COLUMN ");
+            sb.append(index.getColumnName()).append(" VARCHAR(2048)");
+            final Connection c = dataSource.getConnection();
+            try {
+                final Statement s = c.createStatement();
+                try {
+                    s.executeUpdate(sb.toString());
+                    s.executeUpdate(COMMIT);
+                    columns.put(index, index);
+                } finally {
+                    s.close();
+                }
+            } finally {
+                c.close();
+            }
+        }
+    }
+
+    private void addTableColumns(final Iterable<DicomAttributeIndex> indices)
+    throws SQLException {
+        for (final DicomAttributeIndex index : indices) {
+            addTableColumn(index);
+        }
+    }
+
+    private String buildUpdateStatement(final String path, final DataSetAttrs dsa) {
+        final Iterable<String> assignments = Iterables.transform(Iterables.filter(dsa,
+                new Predicate<DicomAttributeIndex>() {
+            public boolean apply(final DicomAttributeIndex i) {
+                return null != dsa.getString(i);
+            }
+        }),
+        new Function<DicomAttributeIndex,String>() {
+            public String apply(final DicomAttributeIndex i) {
+                return String.format("%s='%s'", i.getColumnName(),
+                        StringEscapeUtils.escapeSql(dsa.getString(i)));
+            }
+        });
+        if (Iterables.isEmpty(assignments)) {
+            final StringBuilder sb = new StringBuilder("UPDATE ");
+            sb.append(tableName).append(" SET ");
+            Joiner.on(", ").appendTo(sb, assignments);
+            sb.append(" WHERE path='");
+            sb.append(StringEscapeUtils.escapeSql(path));
+            sb.append("';");
+            return sb.toString();
+        } else {
+            return null;
+        }
+    }
+
+
+    /**
+     * Recache the indicated tags for all files.  This is expensive.
+     * @param tags
+     * @param pm
+     * @throws SQLException
+     */
+    private void recache(final Collection<DicomAttributeIndex> tags, final ProgressMonitorI pm)
+    throws SQLException {
+        if (tags.isEmpty()) { return; }
+        int progress = 0;
+        if (null != pm) {
+            pm.setMinimum(0);
+            pm.setProgress(progress);
+            pm.setMaximum(getSize());
+        }
+        final Connection c = dataSource.getConnection();
+        try {
+            final Statement s = c.createStatement();
+            try {
+                for (final File f : getDataFiles()) {
+                    // Try reading the file as a DICOM object.
+                    final DataSetAttrs attrs;
+                    try {
+                        attrs = new DataSetAttrs(f, tags);
+                    } catch (IOException e) {
+                        if (null != pm) {
+                            pm.setProgress(++progress);
+                        }
+                        continue;   // not a DICOM object; move on to next file
+                    }
+
+                    // Add this file and all current tags to the db
+                    final String insert = buildUpdateStatement(f.getPath(), attrs);
+                    if (null != insert) {
+                        final int updated = s.executeUpdate(insert);
+                        s.executeUpdate(COMMIT);
+                        assert 1 == updated;
+                    }
+                    if (null != pm) {
+                        pm.setProgress(++progress);
+                    }
+                }
+            } finally {
+                s.close();
+            }
+        } finally {
+            c.close();
+        }
+    }
+
+    private static TransferCapability[] extractTransferCapabilities(final String role, final ResultSet rs)
+    throws SQLException {
+        final Map<String,Set<String>> tcmap = Maps.newLinkedHashMap();
+        while (rs.next()) {
+            final String scuid = rs.getString(1);
+            if (!tcmap.containsKey(scuid)) {
+                tcmap.put(scuid, new LinkedHashSet<String>());
+            }
+            tcmap.get(scuid).add(rs.getString(2));
+        }
+        final List<TransferCapability> tcs = Lists.newArrayList();
+        for (Map.Entry<String,Set<String>> e : tcmap.entrySet()) {
+            tcs.add(new TransferCapability(e.getKey(), e.getValue().toArray(new String[0]), role));
+        }
+        return tcs.toArray(new TransferCapability[0]);
+    }
+
+
+    public void dumpTable(final PrintStream out) throws SQLException {
+        final Connection c = dataSource.getConnection();
+        try {
+            final Statement s = c.createStatement();
+            try {
+                final ResultSet rs = s.executeQuery("SELECT * FROM " + tableName);
+                try {
+                    final ResultSetMetaData md = rs.getMetaData();
+                    for (int i = 1; i <= md.getColumnCount(); i++) {
+                        out.print(md.getColumnLabel(i));
+                        out.print("\t");
+                    }
+                    out.println();
+                    while (rs.next()) {
+                        for (int i = 1; i <= md.getColumnCount(); i++) {
+                            out.print(rs.getString(i));
+                            out.print("\t");
+                        }
+                        out.println();
+                    }
+                } finally {
+                    rs.close();
+                }
+            } finally {
+                s.close();
+            }
+        } finally {
+            c.close();
+        }
+    }
 }

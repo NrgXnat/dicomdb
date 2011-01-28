@@ -1,0 +1,39 @@
+/**
+ * Copyright 2011 Washington University
+ */
+package org.nrg.dcm;
+
+import org.dcm4che2.data.Tag;
+
+/**
+ * @author Kevin A. Archie <karchie@wustl.edu>
+ *
+ */
+public final class Attributes {
+    private Attributes() {}
+
+    public static final DicomAttributeIndex
+    SOPClassUID = new FixedDicomAttributeIndex("SOPClassUID", Tag.SOPClassUID),
+    TransferSyntaxUID = new FixedDicomAttributeIndex("TransferSyntaxUID", Tag.TransferSyntaxUID),
+    StudyInstanceUID = new FixedDicomAttributeIndex("StudyInstanceUID", Tag.StudyInstanceUID),
+    SeriesInstanceUID = new FixedDicomAttributeIndex("SeriesInstanceUID", Tag.SeriesInstanceUID),
+    SeriesNumber = new FixedDicomAttributeIndex("SeriesNumber", Tag.SeriesNumber),
+    SeriesTime = new FixedDicomAttributeIndex("SeriesTime", Tag.SeriesTime),
+    Modality = new FixedDicomAttributeIndex("Modality", Tag.Modality),
+    PatientComments = new FixedDicomAttributeIndex(Tag.PatientComments),
+    StudyComments = new FixedDicomAttributeIndex(Tag.StudyComments),
+    StudyDescription = new FixedDicomAttributeIndex(Tag.StudyDescription),
+    AccessionNumber = new FixedDicomAttributeIndex(Tag.AccessionNumber),
+    PatientID = new FixedDicomAttributeIndex(Tag.PatientID),
+    PatientName = new FixedDicomAttributeIndex(Tag.PatientName),
+    Rows = new FixedDicomAttributeIndex(Tag.Rows),
+    Cols = new FixedDicomAttributeIndex(Tag.Columns),
+    EchoNumbers = new FixedDicomAttributeIndex(Tag.EchoNumbers),
+    EchoTime = new FixedDicomAttributeIndex(Tag.EchoTime),
+    ImageOrientationPatient = new FixedDicomAttributeIndex(Tag.ImageOrientationPatient),
+    PixelSpacing = new FixedDicomAttributeIndex(Tag.PixelSpacing),
+    SliceThickness = new FixedDicomAttributeIndex(Tag.SliceThickness);
+
+    ;
+
+}
