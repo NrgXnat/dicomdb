@@ -106,7 +106,6 @@ public class AttrAdapterTest {
         List<ExtAttrValue> vals = null;
         try {
             vals = aa.getValuesGiven(scanSpec, failures);
-            System.out.println(failures);
             assertTrue(failures.isEmpty());
         } catch (ExtAttrException e) {
             fail(e.getMessage());

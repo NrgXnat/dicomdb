@@ -33,6 +33,9 @@ implements DicomAttributeIndex {
         this(id, Arrays.asList(paths));
     }
 
+    @Override
+    public String getAttributeName(final DicomObject _) { return id; }
+    
     /* (non-Javadoc)
      * @see org.nrg.dcm.DicomAttributeIndex#getColumnName()
      */
