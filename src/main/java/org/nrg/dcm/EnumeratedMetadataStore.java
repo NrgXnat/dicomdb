@@ -1066,16 +1066,25 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
     }
 
     private String buildUpdateStatement(final String path, final DataSetAttrs dsa) {
+        // TODO: rework this to not do multiple calls to dsa.get(i)
         final Iterable<String> assignments = Iterables.transform(Iterables.filter(dsa,
                 new Predicate<DicomAttributeIndex>() {
             public boolean apply(final DicomAttributeIndex i) {
-                return null != dsa.getString(i);
+                try {
+                return null != dsa.get(i);
+                } catch (ConversionFailureException e) {
+                    throw new RuntimeException(e);
+                }
             }
         }),
         new Function<DicomAttributeIndex,String>() {
             public String apply(final DicomAttributeIndex i) {
+                try {
                 return String.format("%s='%s'", i.getColumnName(),
-                        StringEscapeUtils.escapeSql(dsa.getString(i)));
+                        StringEscapeUtils.escapeSql(dsa.get(i)));
+                } catch (ConversionFailureException e) {
+                    throw new RuntimeException(e);
+                }
             }
         });
         if (Iterables.isEmpty(assignments)) {

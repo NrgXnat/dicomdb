@@ -5,6 +5,7 @@ package org.nrg.dcm;
 
 import java.util.Arrays;
 
+import org.dcm4che2.data.DicomElement;
 import org.dcm4che2.data.DicomObject;
 import org.dcm4che2.util.TagUtils;
 
@@ -18,25 +19,25 @@ implements DicomAttributeIndex {
     private final int[] path;
     private final String column;
 
-    public FixedDicomAttributeIndex(final String columnName, final int...tags) {
-        if (0 == tags.length) {
+    public FixedDicomAttributeIndex(final String columnName, final int...tagPath) {
+        if (0 == tagPath.length) {
             throw new IllegalArgumentException("must provide at least one tag");
         }
-        path = new int[tags.length];
-        System.arraycopy(tags, 0, path, 0, tags.length);
+        path = new int[tagPath.length];
+        System.arraycopy(tagPath, 0, path, 0, tagPath.length);
 
         column = columnName;
     }
 
-    public FixedDicomAttributeIndex(final int...tags) {
-        this(makeColumnName(tags), tags);
+    public FixedDicomAttributeIndex(final int...tagPath) {
+        this(makeColumnName(tagPath), tagPath);
     }
 
-    private static String makeColumnName(final int[] tags) {
+    private static String makeColumnName(final int[] tagPath) {
         final StringBuilder sb = new StringBuilder("ft");
-        sb.append(String.format("%1$08x", tags[0]));
-        for (int i = 1; i < tags.length; i++) {
-            sb.append("_").append(String.format("%1$08x", tags[i]));
+        sb.append(String.format("%1$08x", tagPath[0]));
+        for (int i = 1; i < tagPath.length; i++) {
+            sb.append("_").append(String.format("%1$08x", tagPath[i]));
         }
         return sb.toString();
     }
@@ -46,11 +47,26 @@ implements DicomAttributeIndex {
      */
     public String getColumnName() { return column; }
 
-    /* (non-Javadoc)
+    /*
+     * (non-Javadoc)
+     * @see org.nrg.dcm.DicomAttributeIndex#getElement(org.dcm4che2.data.DicomObject)
+     */
+    public DicomElement getElement(final DicomObject o) {
+        return o.get(path);
+    }
+
+    /*
+     * (non-Javadoc)
      * @see org.nrg.dcm.DicomAttributeIndex#getPath(org.dcm4che2.data.DicomObject)
      */
-    public int[] getPath(final DicomObject _) { return path; }
-
+    public Integer[] getPath(final DicomObject context) {
+        final Integer[] path = new Integer[this.path.length];
+        for (int i = 0; i < path.length; i++) {
+            path[i] = this.path[i];
+        }
+        return path;
+    }
+    
     /*
      * (non-Javadoc)
      * @see java.lang.Object#toString()

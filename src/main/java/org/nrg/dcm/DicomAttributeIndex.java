@@ -21,14 +21,18 @@ public interface DicomAttributeIndex {
 	
 	/**
 	 * Returns the tag path for this attribute index. Requires a context argument
-	 * because private tags are relocatable.
+	 * because private tags are relocatable. Note that this path is not quite equivalent
+	 * to the dcm4che int[] tagpath, because we can use null values as a sequence index
+	 * meaning use all of the sequence items.
 	 * @return
 	 */
-	int[] getPath(DicomObject context);
+	Integer[] getPath(DicomObject context);
 	
 	DicomElement getElement(DicomObject o);
-	
+
 	String getString(DicomObject o);
+	String getString(DicomObject o, String defaultValue);
+	
 	String[] getStrings(DicomObject o);
 	
 	public static class Comparator implements java.util.Comparator<DicomAttributeIndex> {

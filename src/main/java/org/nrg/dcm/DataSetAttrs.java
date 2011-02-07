@@ -158,13 +158,15 @@ public final class DataSetAttrs implements Iterable<DicomAttributeIndex> {
 		}
 	}
 
+	/*
 	public String getString(final DicomAttributeIndex tag) {
 		return tag.getString(o);
 	}
 
 	public String getString(final DicomAttributeIndex tag, final String defaultValue) {
-		return o.getString(tag.getPath(o), defaultValue);
+		return tag.getString(o, defaultValue);
 	}
+	*/
 
 	/**
 	 * Retrieves the value of the indicated attribute from this data set. Performs
