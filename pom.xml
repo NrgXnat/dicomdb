@@ -35,7 +35,7 @@
   <artifactId>DicomDB</artifactId>
   <packaging>jar</packaging>
   <name>DicomDB</name>
-  <version>3.0.0a4</version>
+  <version>3.0.0b1</version>
   <description>Backing database for managing DICOM metadata from multiple files</description>
   <url>http://nrg.wustl.edu</url>
   <repositories>
@@ -101,7 +101,7 @@
     <dependency>
     	<groupId>com.google.guava</groupId>
     	<artifactId>guava</artifactId>
-    	<version>r07</version>
+    	<version>r08</version>
     </dependency>
     <dependency>
     	<groupId>org.mockito</groupId>
