@@ -46,11 +46,15 @@ implements DicomAttributeIndex {
         for (final Integer[] path : paths) {
             final DicomElement e = getElement(o, path);
             if (null != e) {
+                try {
                 logger.trace("Getting {} value from {}: {}",
                         new Object[] { 
                         id,
                         pathToString(o, path),
                         Arrays.toString(e.getStrings(o.getSpecificCharacterSet(), false))} );
+                } catch (Throwable t) {
+                    logger.warn("Unable to extract value", t);
+                }
                 return e;
             }
         }

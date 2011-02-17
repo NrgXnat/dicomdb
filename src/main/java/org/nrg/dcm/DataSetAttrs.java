@@ -154,6 +154,9 @@ public final class DataSetAttrs implements Iterable<DicomAttributeIndex> {
 			} catch (UnsupportedOperationException e) {
 				throw new ConversionFailureException(tag, de.getBytes(),
 						"conversion failed for " + TagUtils.toString(de.tag()) + " VR " + vr, e);
+			} catch (IllegalArgumentException e) {
+			    throw new ConversionFailureException(tag, de.getBytes(),
+			            "conversion failed for " + TagUtils.toString(de.tag()) + " VR " + vr, e);
 			}
 		}
 	}
