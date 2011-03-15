@@ -51,4 +51,31 @@ public class ByteArrayTest {
         assertTrue(Arrays.equals(new byte[]{1}, ba0i.next().getBytes()));
         assertTrue(Arrays.equals(new byte[]{4, 5}, ba0i.next().getBytes()));
     }
+    
+    @Test
+    public void testSplitBy() {
+    	final byte[] b0 = new byte[]{1, 2, 3, 4, 5, 2, 3, 4, 5, 6, 3, 4, 5, 6, 7};
+    	final ByteArray ba0 = new ByteArray(b0);
+    	final Iterator<ByteArray> ba0i = ba0.splitBy(3).iterator();
+    	assertTrue(ba0i.hasNext());
+    	assertTrue(Arrays.equals(new byte[]{1, 2, 3}, ba0i.next().getBytes()));
+    	assertTrue(Arrays.equals(new byte[]{4, 5, 2}, ba0i.next().getBytes()));
+    	assertTrue(Arrays.equals(new byte[]{3, 4, 5}, ba0i.next().getBytes()));
+    	assertTrue(Arrays.equals(new byte[]{6, 3, 4}, ba0i.next().getBytes()));
+    	assertTrue(Arrays.equals(new byte[]{5, 6, 7}, ba0i.next().getBytes()));
+    	assertFalse(ba0i.hasNext());
+    	
+    	final Iterator<ByteArray> ba0i2 = ba0.splitBy(6).iterator();
+    	assertTrue(Arrays.equals(new byte[]{1, 2, 3, 4, 5, 2}, ba0i2.next().getBytes()));
+    	assertTrue(Arrays.equals(new byte[]{3, 4, 5, 6, 3, 4}, ba0i2.next().getBytes()));
+    	assertTrue(Arrays.equals(new byte[]{5, 6, 7}, ba0i2.next().getBytes()));
+    	assertFalse(ba0i.hasNext());
+    }
+    
+    @Test(expected=IllegalArgumentException.class)
+    public void testSplitByInvalidArgument() {
+    	final byte[] b0 = new byte[]{1, 2, 3};
+    	final ByteArray ba0 = new ByteArray(b0);
+    	ba0.splitBy(0);
+    }
 }
