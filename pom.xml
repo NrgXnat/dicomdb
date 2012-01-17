@@ -2,31 +2,21 @@
   xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
   <modelVersion>4.0.0</modelVersion>
   <issueManagement>
+    <system>JIRA</system>
+    <url>http://issues.xnat.org</url>
   </issueManagement>
   <scm>
-  	<url>http://hg.xnat.org/dicomdb</url>
+    <url>http://hg.xnat.org/dicomdb</url>
   </scm>
   <build>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
 	<artifactId>maven-compiler-plugin</artifactId>
+	<version>2.3.2</version>
 	<configuration>
 	  <source>1.5</source>
 	  <target>1.5</target>
-	</configuration>
-      </plugin>
-      <plugin>
-	<groupId>org.apache.maven.plugins</groupId>
-	<artifactId>maven-surefire-plugin</artifactId>
-	<version>2.4.2</version>
-	<configuration>
-	  <systemProperties>
-	    <property>
-	      <name>sample.data.dir</name>
-	      <value>${sample.data.dir.dicom}</value>
-	    </property>
-	  </systemProperties>
 	</configuration>
       </plugin>
     </plugins>
@@ -40,8 +30,12 @@
   <url>http://nrg.wustl.edu</url>
   <repositories>
     <repository>
-        <id>dcm4che</id>
-        <url>http://www.dcm4che.org/maven2/</url>
+      <id>dcm4che</id>
+      <url>http://www.dcm4che.org/maven2/</url>
+    </repository>
+    <repository>
+      <id>org.nrg.maven.artifacts.release</id>
+      <url>http://maven.xnat.org/libs-release</url>
     </repository>
   </repositories>
   <dependencies>
@@ -54,12 +48,12 @@
     <dependency>
       <groupId>org.nrg</groupId>
       <artifactId>ExtAttr</artifactId>
-      <version>2.0.0</version>
+      <version>2.1.0</version>
     </dependency>
     <dependency>
       <groupId>org.nrg</groupId>
       <artifactId>DicomUtils</artifactId>
-      <version>1.1.0</version>
+      <version>1.2.0</version>
     </dependency>
     <dependency>
       <groupId>hsqldb</groupId>
@@ -101,7 +95,7 @@
     <dependency>
     	<groupId>com.google.guava</groupId>
     	<artifactId>guava</artifactId>
-    	<version>r08</version>
+    	<version>11.0.1</version>
     </dependency>
     <dependency>
     	<groupId>org.mockito</groupId>
