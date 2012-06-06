@@ -15,6 +15,8 @@ import java.util.Set;
 import org.dcm4che2.data.DicomObject;
 import org.dcm4che2.net.TransferCapability;
 import org.nrg.attr.ConversionFailureException;
+import org.nrg.dcm.EnumeratedMetadataStore.DicomOp;
+import org.nrg.dcm.EnumeratedMetadataStore.FileOp;
 import org.nrg.progress.ProgressMonitorI;
 
 import com.google.common.collect.SetMultimap;
@@ -30,6 +32,7 @@ public interface DicomMetadataStore extends Closeable {
     void add(Iterable<File> files, ProgressMonitorI pm) throws IOException,SQLException;
     void add(Iterable<File> files, Map<String,String> addCols) throws IOException,SQLException;
     void add(Iterable<File> files) throws IOException,SQLException;
+    void add(Iterable<File> files, DicomOp o) throws IOException, SQLException;
 
     Set<File> getDataFiles() throws SQLException;
     Set<File> getFilesForValues(Map<?,String> values, Map<DicomAttributeIndex,ConversionFailureException> failed)

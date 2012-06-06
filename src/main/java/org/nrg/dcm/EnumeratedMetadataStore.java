@@ -16,6 +16,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -24,12 +25,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.concurrent.Callable;
 
 import javax.sql.DataSource;
 
 import org.apache.commons.lang.StringEscapeUtils;
 import org.dcm4che2.data.DicomObject;
 import org.dcm4che2.data.Tag;
+import org.dcm4che2.io.DicomInputStream;
 import org.dcm4che2.media.DicomDirReader;
 import org.dcm4che2.net.TransferCapability;
 import org.dcm4che2.util.StringUtils;
@@ -235,7 +238,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
         }
     }
 
-    private static final class UserCanceledOperationException extends Exception {
+    public static final class UserCanceledOperationException extends Exception {
         private static final long serialVersionUID = 1L;
     }
 
@@ -285,7 +288,19 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
             progress.incrementProgress();
         }
     }
-
+    
+    public void add(Iterable<File> files, DicomOp o) 
+    throws IOException, SQLException {
+    	findDataFiles(files.iterator(),new FileOp(o),new NullProgressUpdater());
+    }
+    
+    private void findDataFiles(final Iterator<File> infiles, 
+		    				   final FileOp o, 	
+		    				   final ProgressUpdater progress) 
+    throws SQLException {
+    	findDataFiles(infiles, o, progress, new HashMap<String,String>());
+    }		
+    
     /*
      * (non-Javadoc)
      * @see org.nrg.dcm.DicomMetadataStore#add(java.io.File, org.dcm4che2.data.DicomObject, java.util.Map)
@@ -343,7 +358,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
      * @see org.nrg.dcm.DicomMetadataStore#add(java.lang.Iterable)
      */
     public void add(final Iterable<File> files) throws IOException,SQLException {
-        findDataFiles(files, null, new NullProgressUpdater());
+        findDataFiles(files.iterator(), null, new NullProgressUpdater());
     }
 
     /*
@@ -796,21 +811,92 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
     private void findDataFiles(final Iterable<File> infiles, final Map<String,String> addCols, final ProgressUpdater progress)
     throws SQLException {
         logger.trace("findDataFiles({}, progress)", infiles);
-        findDataFiles(infiles.iterator(), addCols, progress);
+        findDataFiles(infiles.iterator(), new FileOp() , progress, addCols);
     }
-
+    
+    public interface DicomOp {
+    	public DicomObject call(DicomObject o) throws IOException;
+    } 
+    
+    /**
+     * A hook into adding a DICOM file addition to the database.
+     * @author aditya
+     *
+     */
+    public class FileOp {
+    	final DicomOp dicomOp;
+    	FileOp (DicomOp dicomOp) {
+    		this.dicomOp= dicomOp;
+    	}
+    	FileOp () {
+    		this.dicomOp = null;
+    	}
+    	/**
+    	 * Operate on a single file. 
+    	 * @param s The database action to perform 
+    	 * @param f The file
+    	 * @throws SQLException
+    	 * @throws IOException
+    	 */
+    	void call(Statement s, File f, final Map<String,String> addCols) throws SQLException, IOException {
+    		if (this.dicomOp != null) {
+    			DicomInputStream dis = null;
+    			try {
+    				dis = new DicomInputStream(f);
+    				DicomObject o = dis.readDicomObject();
+    				o = this.dicomOp.call(o);
+    				add(f,o,addCols);
+    			}
+    			finally {
+    				dis.close();
+    			}
+    		}
+    		else {
+    			add(s,f,addCols);
+    		}
+    	};
+    	/**
+    	 * Operate on a number of files
+    	 * @param s The database action to perform
+    	 * @param fs The files
+    	 * @param p The progress indicator
+    	 * @throws SQLException
+    	 * @throws IOException
+    	 * @throws UserCanceledOperationException
+    	 */
+    	void call(Statement s, Collection<File> fs, ProgressUpdater p, final Map<String,String> addCols) throws SQLException, IOException, UserCanceledOperationException {
+    		if (this.dicomOp != null) {
+    			for (final File f : fs) {
+    	            if (p.isCanceled()) {
+    	                throw new UserCanceledOperationException();
+    	            }
+    	            try {
+    	                add(s, f, new DataSetAttrs(f, columns.keySet()), addCols);
+    	            } catch (IOException e) {
+    	                logger.info("file " + f + " not cached", e);
+    	            }
+    	            p.incrementProgress();
+    	        }
+    		}
+    		else {
+    			addAll(s, fs, addCols, p);
+    		}
+    	};
+    }
+     
     /**
      * Walks the given files to find DICOM files.
      * If a directory contains a DICOMDIR, we stop descending that way
-     * and assume that the DICOMDIR catalogs all DICOM files.
-     * @param dir root directory for search
-     * @throws IOException
+     * @param infiles The file tree
+     * @param o The operation to perform on the file(s).
+     * @param progress The progress indicator
+     * @throws SQLException
      */
-    private synchronized void findDataFiles(final Iterator<File> infiles,
-            final Map<String,String> addCols,
-            final ProgressUpdater progress)
-    throws SQLException {
-        logger.trace("findDataFiles({}, progress", infiles);
+    private synchronized void findDataFiles(final Iterator<File> infiles, 
+    									    final FileOp o, 
+    									    final ProgressUpdater progress,
+    									    final Map<String,String> addCols)  throws SQLException {
+    	logger.trace("findDataFiles({}, progress", infiles);
         final Set<File> directories = Sets.newLinkedHashSet();
 
         progress.initialize("Scanning directories...");   // TODO: localize
@@ -842,7 +928,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
                                 final File dir = cfile.getParentFile();
                                 final Collection<File> fs = readFileSetRecords(dir, dcd, dcd.findFirstRootRecord());
                                 progress.incrementMax(fs.size());
-                                addAll(s, fs, addCols, progress);
+                                o.call(s,fs,progress,addCols);
                             } finally {
                                 dcd.close();
                             }
@@ -851,7 +937,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
                         }
                     } else {
                         try {
-                            add(s, cfile, addCols);
+                        	o.call(s,cfile,addCols);
                         } catch (IOException e) {
                             logger.info("file " + cfile + " not cached", e);
                         }
@@ -894,7 +980,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
                             try {
                                 final Collection<File> fs = readFileSetRecords(dir, dcd, dcd.findFirstRootRecord());
                                 progress.incrementMax(fs.size());
-                                addAll(s, fs, addCols, progress);
+                                o.call(s,fs,progress,addCols);
                             } finally {
                                 dcd.close();
                             }
@@ -917,7 +1003,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
                                             dirsAdded = true;
                                         }
                                     } else {
-                                        add(s, cfile, addCols);
+                                    	o.call(s,cfile,addCols);
                                     }
                                 } catch (IOException ignore) {
                                 } finally {
