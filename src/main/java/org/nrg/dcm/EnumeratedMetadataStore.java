@@ -358,7 +358,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
      * @see org.nrg.dcm.DicomMetadataStore#add(java.lang.Iterable)
      */
     public void add(final Iterable<File> files) throws IOException,SQLException {
-        findDataFiles(files.iterator(), null, new NullProgressUpdater());
+        findDataFiles(files.iterator(), new FileOp(), new NullProgressUpdater());
     }
 
     /*
@@ -848,7 +848,9 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
     				add(f,o,addCols);
     			}
     			finally {
-    				dis.close();
+    				if (dis!=null) {
+    					dis.close();
+    				}
     			}
     		}
     		else {
