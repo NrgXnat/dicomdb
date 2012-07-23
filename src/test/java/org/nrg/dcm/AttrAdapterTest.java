@@ -96,6 +96,7 @@ public class AttrAdapterTest {
         aa.add(new TestAttrDef.Abstract("voxelRes", PIXEL_SPACING, SLICE_THICKNESS) {
             @Override
             public String convertText(Map<DicomAttributeIndex,String> attrs) {
+                System.out.println("extracting voxel res from " + attrs);
                 String vrxy = attrs.get(PIXEL_SPACING).replaceAll("\\\\", ", ");
                 return vrxy + ", " + attrs.get(SLICE_THICKNESS);
             }

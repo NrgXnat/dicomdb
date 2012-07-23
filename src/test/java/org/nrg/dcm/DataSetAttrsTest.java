@@ -3,26 +3,23 @@
  */
 package org.nrg.dcm;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.fail;
 
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Iterator;
 import java.util.Set;
 import java.util.zip.GZIPInputStream;
 
-import org.dcm4che2.data.BasicDicomObject;
 import org.dcm4che2.data.DicomObject;
 import org.dcm4che2.data.Tag;
-import org.dcm4che2.data.VR;
 import org.dcm4che2.io.DicomInputStream;
 import org.dcm4che2.io.DicomOutputStream;
-
 import org.junit.Test;
-
 import org.nrg.attr.ConversionFailureException;
 
 import com.google.common.collect.Sets;
@@ -105,22 +102,6 @@ public class DataSetAttrsTest {
 
 
     @Test
-    public final void testDataSetAttrsFileInt() {
-        try {
-            final DataSetAttrs dsa = new DataSetAttrs(file);
-            assertNotNull(dsa);
-
-            makeFMIlessCopy(headless, file);
-            final DataSetAttrs hdsa = new DataSetAttrs(headless);
-            assertNotNull(hdsa);
-        } catch (IOException e) {
-            fail("DataSetAttrs() generated an IOException: " + e);
-        } finally {
-            headless.delete();
-        }
-    }
-
-    @Test
     public final void testDataSetAttrsFileSetOfInteger() {
         Set<DicomAttributeIndex> attrs = Sets.newHashSet();
 
@@ -148,16 +129,6 @@ public class DataSetAttrsTest {
     }
 
     @Test
-    public final void testDataSetAttrsFile() {
-        try {
-            DataSetAttrs dsa = new DataSetAttrs(file);
-            assertNotNull(dsa);
-        } catch (IOException e) {
-            fail("DataSetAttrs() generated an IOException: " + e);
-        }
-    }
-
-    @Test
     public final void testGet() {
         Set<DicomAttributeIndex> attrs = Sets.newHashSet();
         DataSetAttrs dsa;
@@ -174,54 +145,6 @@ public class DataSetAttrsTest {
             fail("DataSetAttrs() generated an IOException: " + e);
         } catch (ConversionFailureException e) {
             fail("DataSetAttrs() generated a conversion failure exception: " + e);
-        }
-    }
-
-    @Test
-    public void testConvert() {
-        try {
-            final DicomObject o = new BasicDicomObject();
-            o.putInt(Tag.DataElementsSigned, VR.AT, 0x00010001);
-            o.putInts(Tag.FailureAttributes, VR.AT, new int[]{0x00020001,0x00010003});
-            assertEquals("(0001,0001)", DataSetAttrs.convert(o, new FixedDicomAttributeIndex(Tag.DataElementsSigned)));
-            assertEquals("(0002,0001)\\(0001,0003)", DataSetAttrs.convert(o, new FixedDicomAttributeIndex(Tag.FailureAttributes)));
-        } catch (ConversionFailureException e) {
-            fail(e.getMessage());
-        }
-    }
-
-    @Test
-    public void testProblemVRs() {
-        try {
-            final DataSetAttrs dsa = new DataSetAttrs(file, Tag.PixelData - 1);
-            assertNotNull(dsa);
-            assertEquals(sequenceName, dsa.get(SEQUENCE_NAME));
-            assertEquals("IMAGE NUM 4", dsa.get(new FixedDicomAttributeIndex(0x00291008)));    // Siemens-specific, UN VR
-            //      assertEquals("(sequence)", dsa.get(Tag.IconImageSequence)); // SQ
-            // Problem VR AT is tested in testConvert()
-        } catch (IOException e) {
-            fail(e.getMessage());
-        } catch (ConversionFailureException e) {
-            fail(e.getMessage());
-        }
-    }
-
-    @Test
-    public void testIterator() {
-        try {
-            DataSetAttrs dsa = new DataSetAttrs(file, Tag.PixelData - 1);
-            assertNotNull(dsa);
-            final Iterator<DicomAttributeIndex> tagi = dsa.iterator();
-            assertNotNull(tagi);
-            assertTrue(tagi.hasNext());
-            assertEquals(SPECIFIC_CHARACTER_SET, tagi.next());
-            assertEquals(IMAGE_TYPE, tagi.next());
-            assertEquals(INSTANCE_CREATION_DATE, tagi.next());
-            assertEquals(INSTANCE_CREATION_TIME, tagi.next());
-            assertEquals(SOP_CLASS_UID, tagi.next());
-            // and on and on...
-        } catch (IOException e) {
-            fail(e.getMessage());
         }
     }
 }

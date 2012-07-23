@@ -5,6 +5,7 @@ package org.nrg.dcm;
 
 import org.dcm4che2.data.DicomElement;
 import org.dcm4che2.data.DicomObject;
+import org.nrg.attr.ConversionFailureException;
 
 /**
  * @author Kevin A. Archie <karchie@wustl.edu>
@@ -30,8 +31,8 @@ public interface DicomAttributeIndex {
 	
 	DicomElement getElement(DicomObject o);
 
-	String getString(DicomObject o);
-	String getString(DicomObject o, String defaultValue);
+	String getString(DicomObject o) throws ConversionFailureException;
+	String getString(DicomObject o, String defaultValue) throws ConversionFailureException;
 	
 	String[] getStrings(DicomObject o);
 	

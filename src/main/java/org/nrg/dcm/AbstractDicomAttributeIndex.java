@@ -10,7 +10,9 @@ import java.util.Set;
 import org.dcm4che2.data.DicomElement;
 import org.dcm4che2.data.DicomObject;
 import org.dcm4che2.util.TagUtils;
+import org.nrg.attr.ConversionFailureException;
 
+import com.google.common.base.Joiner;
 import com.google.common.collect.Iterators;
 
 /**
@@ -66,7 +68,7 @@ public abstract class AbstractDicomAttributeIndex implements DicomAttributeIndex
 	/* (non-Javadoc)
 	 * @see org.nrg.dcm.DicomAttributeIndex#getString(org.dcm4che2.data.DicomObject)
 	 */
-	public final String getString(final DicomObject o) {
+	public final String getString(final DicomObject o) throws ConversionFailureException {
 	    return getString(o, null);
 	}
 
@@ -74,9 +76,22 @@ public abstract class AbstractDicomAttributeIndex implements DicomAttributeIndex
 	 * (non-Javadoc)
 	 * @see org.nrg.dcm.DicomAttributeIndex#getString(org.dcm4che2.data.DicomObject, java.lang.String)
 	 */
-	public final String getString(final DicomObject o, final String defaultValue) {
-        final DicomElement e = getElement(o);
-        return null == e ? defaultValue : e.getString(o.getSpecificCharacterSet(), false);
+	public final String getString(final DicomObject o, final String defaultValue)
+	throws ConversionFailureException {
+        final DicomElement de = getElement(o);
+         if (null == de) {
+            return defaultValue;
+        } else {
+            try {
+                return Joiner.on('\\').join(de.getStrings(o.getSpecificCharacterSet(), false));
+            } catch (UnsupportedOperationException e) {
+                throw new ConversionFailureException(this, de.getBytes(),
+                        "conversion failed for " + TagUtils.toString(de.tag()) + " VR " + de.vr(), e);
+            } catch (IllegalArgumentException e) {
+                throw new ConversionFailureException(this, de.getBytes(),
+                        "conversion failed for " + TagUtils.toString(de.tag()) + " VR " + de.vr(), e);
+            }
+        }
 	}
 
 	/* (non-Javadoc)
