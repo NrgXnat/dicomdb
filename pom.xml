@@ -8,6 +8,9 @@
   <scm>
     <url>http://hg.xnat.org/dicomdb</url>
   </scm>
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
   <build>
     <plugins>
       <plugin>
@@ -128,4 +131,20 @@
 	</exclusions>     
     </dependency>
   </dependencies>
+  <distributionManagement>
+    <repository>
+      <id>XNAT Server</id>
+      <name>XNAT Maven Library Release</name>
+      <url>
+	http://maven.xnat.org/libs-release-local
+      </url>
+    </repository>
+    <snapshotRepository>
+      <id>XNAT Server</id>
+      <name>XNAT Maven Library Snapshots</name>
+      <url>
+	http://maven.xnat.org/libs-snapshot-local
+      </url>
+    </snapshotRepository>
+  </distributionManagement>
 </project>
