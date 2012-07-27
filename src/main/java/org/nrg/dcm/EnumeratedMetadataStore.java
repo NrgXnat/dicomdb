@@ -845,9 +845,16 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
     		    final DicomInputStream dis = new DicomInputStream(f);
      			try {
     				final DicomObject o = this.dicomOp.apply(dis.readDicomObject());
-    				add(f,o,addCols);
+                    add(f,o,addCols);
      			} catch (IOException e) {
      			    throw ioexception = e;
+     			} catch (RuntimeException e) {
+     			    final Throwable cause = e.getCause();
+     			    if (null != cause && cause instanceof SQLException) {
+     			        throw (SQLException)cause;
+     			    } else {
+     			        throw e;
+     			    }
     			} finally {
     			    try {
     					dis.close();
@@ -896,12 +903,12 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
      * Walks the given files to find DICOM files.
      * If a directory contains a DICOMDIR, we stop descending that way
      * @param infiles The file tree
-     * @param o The operation to perform on the file(s).
+     * @param hook The operation to perform on the file(s).
      * @param progress The progress indicator
      * @throws SQLException
      */
     private synchronized void findDataFiles(final Iterator<File> infiles, 
-    									    final FileOp o, 
+    									    final FileOp hook, 
     									    final ProgressUpdater progress,
     									    final Map<String,String> addCols)  throws SQLException {
     	logger.trace("findDataFiles({}, progress", infiles);
@@ -936,7 +943,15 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
                                 final File dir = cfile.getParentFile();
                                 final Collection<File> fs = readFileSetRecords(dir, dcd, dcd.findFirstRootRecord());
                                 progress.incrementMax(fs.size());
-                                o.call(s,fs,progress,addCols);
+                                try {
+                                    hook.call(s,fs,progress,addCols);
+                                } catch (IOException e) {
+                                    throw e;
+                                } catch (SQLException e) {
+                                    throw e;
+                                } catch (Throwable t) {
+                                    logger.error("Unable to cache DICOM object: hook failed", t);
+                                }
                             } finally {
                                 dcd.close();
                             }
@@ -945,9 +960,13 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
                         }
                     } else {
                         try {
-                        	o.call(s,cfile,addCols);
+                        	hook.call(s,cfile,addCols);
                         } catch (IOException e) {
                             logger.info("file " + cfile + " not cached", e);
+                        } catch (SQLException e) {
+                            throw e;
+                        } catch (Throwable t) {
+                            logger.error("Unable to cache DICOM object: hook failed", t);
                         }
                         progress.incrementMax();
                         progress.incrementProgress();
@@ -988,7 +1007,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
                             try {
                                 final Collection<File> fs = readFileSetRecords(dir, dcd, dcd.findFirstRootRecord());
                                 progress.incrementMax(fs.size());
-                                o.call(s,fs,progress,addCols);
+                                hook.call(s,fs,progress,addCols);
                             } finally {
                                 dcd.close();
                             }
@@ -1011,7 +1030,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
                                             dirsAdded = true;
                                         }
                                     } else {
-                                    	o.call(s,cfile,addCols);
+                                    	hook.call(s,cfile,addCols);
                                     }
                                 } catch (IOException ignore) {
                                 } finally {
