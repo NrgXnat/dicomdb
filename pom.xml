@@ -28,7 +28,7 @@
   <artifactId>DicomDB</artifactId>
   <packaging>jar</packaging>
   <name>DicomDB</name>
-  <version>3.2.0</version>
+  <version>3.3.0</version>
   <description>Backing database for managing DICOM metadata from multiple files</description>
   <url>http://nrg.wustl.edu</url>
   <repositories>
@@ -51,7 +51,7 @@
     <dependency>
       <groupId>org.nrg</groupId>
       <artifactId>ExtAttr</artifactId>
-      <version>2.2.0</version>
+      <version>3.0.0</version>
     </dependency>
     <dependency>
       <groupId>org.nrg</groupId>

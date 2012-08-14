@@ -68,21 +68,6 @@ public class AttrAdapterTest {
     }
 
     @Test
-    public final void testAddSet() {
-        MutableAttrDefs attrSet = new MutableAttrDefs();
-        attrSet.add("foo:bar", new FixedDicomAttributeIndex(0));
-        attrSet.add("bar:baz", new FixedDicomAttributeIndex(1));
-        AttrAdapter aa = new AttrAdapter(fs);
-        aa.add(attrSet);
-        try {
-            aa.add(new TestAttrDef.Text("foo:bar", 1));
-            fail("Attempted attribute redefinition must result in assertion failure");
-        } catch (Throwable e) {
-            assertTrue(e instanceof IllegalArgumentException);
-        }
-    }
-
-    @Test
     public final void testAddAttr() {
         AttrAdapter aa = new AttrAdapter(fs);
         aa.add(new TestAttrDef.Text("just date", Tag.StudyDate));
