@@ -7,4 +7,4 @@ package org.nrg.dcm;
  * @author Kevin A. Archie <karchie@wustl.edu>
  *
  */
-public interface AttrDefs extends org.nrg.attr.AttrDefs<DicomAttributeIndex,String> {}
+public interface AttrDefs extends org.nrg.attr.AttrDefs<DicomAttributeIndex> {}

@@ -47,8 +47,8 @@ public interface DicomMetadataStore extends Closeable {
             throws IOException,SQLException;
 
     Set<Map<DicomAttributeIndex,String>> getUniqueCombinationsGivenValues(
-            Map<?,String> given, Collection<DicomAttributeIndex> requested,
-            Map<DicomAttributeIndex,ConversionFailureException> failed)
+            Map<?,? extends String> given, Collection<? extends DicomAttributeIndex> requested,
+            Map<? extends DicomAttributeIndex,ConversionFailureException> failed)
             throws IOException,SQLException;
 
     Set<String> getUniqueValues(DicomAttributeIndex index)

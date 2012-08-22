@@ -26,21 +26,23 @@ public class MutableAttrDefsTest {
 	public final void testAddExtAttrDef() {
 		MutableAttrDefs a = new MutableAttrDefs();
 		int count = 0;
-		for (@SuppressWarnings("unused") ExtAttrDef<DicomAttributeIndex,String> ea : a)
+		for (@SuppressWarnings("unused") ExtAttrDef<DicomAttributeIndex> ea : a) {
 			count++;
+		}
 		assertEquals(0, count);
 		assertEquals(0, a.getNativeAttrs().size());
 
 		a.add(new TestAttrDef.Text("foo", new FixedDicomAttributeIndex(1)));
 		assertEquals(1, a.getNativeAttrs().size());
 		count = 0;
-		for (ExtAttrDef<DicomAttributeIndex,String> ea : a)
+		for (ExtAttrDef<DicomAttributeIndex> ea : a) {
 			assertEquals("foo", ea.getName());
+		}
 
 		a.add(new TestAttrDef.Text("bar", new FixedDicomAttributeIndex(16)));
 		a.add(new TestAttrDef.Text("baz", new FixedDicomAttributeIndex(8)));
 
-		Iterator<ExtAttrDef<DicomAttributeIndex,String>> eai = a.iterator();
+		Iterator<ExtAttrDef<DicomAttributeIndex>> eai = a.iterator();
 		assertTrue(eai.hasNext());
 		assertEquals("foo", eai.next().getName());
 		assertEquals("bar", eai.next().getName());
@@ -52,16 +54,18 @@ public class MutableAttrDefsTest {
 	public final void testAddStringInt() {
 		MutableAttrDefs a = new MutableAttrDefs();
 		int count = 0;
-		for (@SuppressWarnings("unused") ExtAttrDef<DicomAttributeIndex,String> ea : a)
+		for (@SuppressWarnings("unused") ExtAttrDef<DicomAttributeIndex> ea : a) {
 			count++;
+		}
 		assertEquals(0, count);
 		assertEquals(0, a.getNativeAttrs().size());
 
 		a.add("foo", new FixedDicomAttributeIndex(1));
 		assertEquals(1, a.getNativeAttrs().size());
 		count = 0;
-		for (ExtAttrDef<DicomAttributeIndex,String> ea : a)
+		for (ExtAttrDef<DicomAttributeIndex> ea : a) {
 			assertEquals("foo", ea.getName());
+		}
 	}
 
 	@Test
@@ -91,17 +95,18 @@ public class MutableAttrDefsTest {
 		assert namea.length == names.size();
 
 		MutableAttrDefs a = new MutableAttrDefs();
-		for (int i = 0; i < namea.length; i++)
+		for (int i = 0; i < namea.length; i++) {
 			a.add(namea[i], new FixedDicomAttributeIndex(i));
+		}
 		assertEquals(namea.length, a.getNativeAttrs().size());
 
-		Iterator<ExtAttrDef<DicomAttributeIndex,String>> eai = a.iterator();
+		Iterator<ExtAttrDef<DicomAttributeIndex>> eai = a.iterator();
 		assertEquals("foo", eai.next().getName());
 		assertEquals("bar", eai.next().getName());
 		assertEquals("baz", eai.next().getName());
 		assertEquals("yak", eai.next().getName());
 
-		for (ExtAttrDef<DicomAttributeIndex,String> ea : a) {
+		for (ExtAttrDef<DicomAttributeIndex> ea : a) {
 			assertTrue(names.contains(ea.getName()));
 			names.remove(ea.getName());
 		}
@@ -115,8 +120,9 @@ public class MutableAttrDefsTest {
 		assert namea.length > 0;
 
 		MutableAttrDefs a = new MutableAttrDefs();
-		for (int i = 0; i < namea.length; i++)
+		for (int i = 0; i < namea.length; i++) {
 			a.add(namea[i], new FixedDicomAttributeIndex(i));
+		}
 		assertEquals(namea.length, a.getNativeAttrs().size());
 
 		for (int i = 0; i < namea.length; i++) {

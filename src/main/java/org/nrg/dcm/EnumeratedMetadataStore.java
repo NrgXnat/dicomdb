@@ -596,8 +596,9 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
      * @see org.nrg.dcm.DicomMetadataStore#getUniqueCombinationsGivenValues(java.util.Map, java.util.Collection, java.util.Map)
      */
     public Set<Map<DicomAttributeIndex,String>> getUniqueCombinationsGivenValues(
-            final Map<?,String> given, final Collection<DicomAttributeIndex> requested,
-            final Map<DicomAttributeIndex,ConversionFailureException> failed)
+            final Map<?,? extends String> given,
+            final Collection<? extends DicomAttributeIndex> requested,
+            final Map<? extends DicomAttributeIndex,ConversionFailureException> failed)
             throws IOException,SQLException {
         if (requested.isEmpty()) {
             return Collections.emptySet();
@@ -767,10 +768,10 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
         }
     }
 
-    private Map<String,String> translateConstraints(final Map<?,String> constraints,
+    private Map<String,String> translateConstraints(final Map<?,? extends String> constraints,
             final Collection<DicomAttributeIndex> dicomAttributes) {
         final Map<String,String> translated = Maps.newLinkedHashMap();
-        for (final Map.Entry<?,String> me : constraints.entrySet()) {
+        for (final Map.Entry<?,? extends String> me : constraints.entrySet()) {
             final Object key = me.getKey();
             if (key instanceof String) {
                 translated.put((String)key, me.getValue());

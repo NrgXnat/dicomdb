@@ -10,12 +10,13 @@ package org.nrg.dcm;
  *
  */
 public final class MutableAttrDefs
-extends org.nrg.attr.MutableAttrDefs<DicomAttributeIndex,String> implements AttrDefs {
+extends org.nrg.attr.MutableAttrDefs<DicomAttributeIndex> implements AttrDefs {
 	public MutableAttrDefs() {
 		super(new DicomAttributeIndex.Comparator());
 	}
 	
-	public MutableAttrDefs(final AttrDefs attrs) {
+	@SuppressWarnings("unchecked")
+    public MutableAttrDefs(final AttrDefs attrs) {
 		super(new DicomAttributeIndex.Comparator(), attrs);
 	}
 	
