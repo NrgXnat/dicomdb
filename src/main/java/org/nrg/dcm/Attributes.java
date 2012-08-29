@@ -16,6 +16,7 @@ public final class Attributes {
     SOPClassUID = new FixedDicomAttributeIndex("SOPClassUID", Tag.SOPClassUID),
     TransferSyntaxUID = new FixedDicomAttributeIndex("TransferSyntaxUID", Tag.TransferSyntaxUID),
     StudyInstanceUID = new FixedDicomAttributeIndex("StudyInstanceUID", Tag.StudyInstanceUID),
+    SeriesDescription = new FixedDicomAttributeIndex("SeriesDescription", Tag.SeriesDescription),
     SeriesInstanceUID = new FixedDicomAttributeIndex("SeriesInstanceUID", Tag.SeriesInstanceUID),
     SeriesNumber = new FixedDicomAttributeIndex("SeriesNumber", Tag.SeriesNumber),
     SeriesTime = new FixedDicomAttributeIndex("SeriesTime", Tag.SeriesTime),
@@ -33,7 +34,4 @@ public final class Attributes {
     ImageOrientationPatient = new FixedDicomAttributeIndex(Tag.ImageOrientationPatient),
     PixelSpacing = new FixedDicomAttributeIndex(Tag.PixelSpacing),
     SliceThickness = new FixedDicomAttributeIndex(Tag.SliceThickness);
-
-    ;
-
 }
