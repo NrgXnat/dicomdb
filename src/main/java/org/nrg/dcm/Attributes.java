@@ -19,10 +19,15 @@ public final class Attributes {
     SeriesDescription = new FixedDicomAttributeIndex("SeriesDescription", Tag.SeriesDescription),
     SeriesInstanceUID = new FixedDicomAttributeIndex("SeriesInstanceUID", Tag.SeriesInstanceUID),
     SeriesNumber = new FixedDicomAttributeIndex("SeriesNumber", Tag.SeriesNumber),
+    SeriesDate = new FixedDicomAttributeIndex("SeriesDate", Tag.SeriesDate),
     SeriesTime = new FixedDicomAttributeIndex("SeriesTime", Tag.SeriesTime),
+    AcquisitionDateTime = new FixedDicomAttributeIndex("AcquisitionDateTime", Tag.AcquisitionDateTime),
+    AcquisitionDate = new FixedDicomAttributeIndex("AcquisitionDate", Tag.AcquisitionDate),
+    AcquisitionTime = new FixedDicomAttributeIndex("AcquisitionTime", Tag.AcquisitionTime),
     Modality = new FixedDicomAttributeIndex("Modality", Tag.Modality),
     PatientComments = new FixedDicomAttributeIndex(Tag.PatientComments),
     StudyComments = new FixedDicomAttributeIndex(Tag.StudyComments),
+    StudyDate = new FixedDicomAttributeIndex(Tag.StudyDate),
     StudyDescription = new FixedDicomAttributeIndex(Tag.StudyDescription),
     AccessionNumber = new FixedDicomAttributeIndex(Tag.AccessionNumber),
     PatientID = new FixedDicomAttributeIndex(Tag.PatientID),
@@ -33,5 +38,6 @@ public final class Attributes {
     EchoTime = new FixedDicomAttributeIndex(Tag.EchoTime),
     ImageOrientationPatient = new FixedDicomAttributeIndex(Tag.ImageOrientationPatient),
     PixelSpacing = new FixedDicomAttributeIndex(Tag.PixelSpacing),
-    SliceThickness = new FixedDicomAttributeIndex(Tag.SliceThickness);
+    SliceThickness = new FixedDicomAttributeIndex(Tag.SliceThickness),
+    TimeZoneOffset = new FixedDicomAttributeIndex(Tag.TimezoneOffsetFromUTC);
 }
