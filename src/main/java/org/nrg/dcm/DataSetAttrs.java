@@ -3,7 +3,6 @@
  */
 package org.nrg.dcm;
 
-import java.io.File;
 import java.io.IOException;
 import java.util.Collection;
 import java.util.Comparator;
@@ -13,6 +12,7 @@ import java.util.SortedSet;
 import org.dcm4che2.data.DicomObject;
 import org.dcm4che2.data.Tag;
 import org.nrg.attr.ConversionFailureException;
+import org.nrg.util.IOUtils.Opener;
 
 import com.google.common.base.Function;
 import com.google.common.collect.Iterables;
@@ -34,9 +34,10 @@ public final class DataSetAttrs implements Iterable<DicomAttributeIndex> {
         tagSet.addAll(indices);
     }
 
-
-    DataSetAttrs(final File file, final Collection<DicomAttributeIndex> tags) throws IOException {
-        this(DicomUtils.read(file, Tag.PixelData - 1), tags);
+    public static <T> DataSetAttrs create(final T resource,
+            final Collection<DicomAttributeIndex> tags,
+            Opener<T> opener) throws IOException {
+        return new DataSetAttrs(DicomUtils.read(opener.open(resource), Tag.PixelData - 1), tags);
     }
 
     /*

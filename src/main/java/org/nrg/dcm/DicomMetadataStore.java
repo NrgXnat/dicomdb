@@ -4,9 +4,8 @@
 package org.nrg.dcm;
 
 import java.io.Closeable;
-import java.io.File;
 import java.io.IOException;
-import java.sql.ResultSet;
+import java.net.URI;
 import java.sql.SQLException;
 import java.util.Collection;
 import java.util.Map;
@@ -25,22 +24,22 @@ import com.google.common.collect.SetMultimap;
  *
  */
 public interface DicomMetadataStore extends Closeable {
-    void add(File f, DicomObject o, Map<String,String> addCols) throws IOException,SQLException;
-    void add(File f, DicomObject o) throws IOException,SQLException;
-    void add(Iterable<File> files, Map<String,String> addCols, ProgressMonitorI pm) throws IOException,SQLException;
-    void add(Iterable<File> files, ProgressMonitorI pm) throws IOException,SQLException;
-    void add(Iterable<File> files, Map<String,String> addCols) throws IOException,SQLException;
-    void add(Iterable<File> files) throws IOException,SQLException;
-    void add(Iterable<File> files, Function<DicomObject,DicomObject> fn) throws IOException, SQLException;
+    void add(URI resource, DicomObject o, Map<String,String> addCols) throws IOException,SQLException;
+    void add(URI resource, DicomObject o) throws IOException,SQLException;
+    void add(Iterable<URI> resources, Map<String,String> addCols, ProgressMonitorI pm) throws IOException,SQLException;
+    void add(Iterable<URI> resources, ProgressMonitorI pm) throws IOException,SQLException;
+    void add(Iterable<URI> resources, Map<String,String> addCols) throws IOException,SQLException;
+    void add(Iterable<URI> resources) throws IOException,SQLException;
+    void add(Iterable<URI> resources, Function<DicomObject,DicomObject> fn) throws IOException, SQLException;
 
-    Set<File> getDataFiles() throws SQLException;
-    Set<File> getFilesForValues(Map<?,String> values, Map<DicomAttributeIndex,ConversionFailureException> failed)
+    Set<URI> getResources() throws SQLException;
+    Set<URI> getResourcesForValues(Map<?,String> values, Map<DicomAttributeIndex,ConversionFailureException> failed)
     throws IOException,SQLException;
 
     int getSize() throws SQLException;
 
     TransferCapability[] getTransferCapabilities(String role, Map<?,String> constraints) throws SQLException;
-    TransferCapability[] getTransferCapabilities(String role, Iterable<File> files) throws SQLException;
+    TransferCapability[] getTransferCapabilities(String role, Iterable<URI> resources) throws SQLException;
 
     Set<Map<DicomAttributeIndex,String>> getUniqueCombinations(Collection<DicomAttributeIndex> tags,
             Map<DicomAttributeIndex,ConversionFailureException> failed)
@@ -62,15 +61,12 @@ public interface DicomMetadataStore extends Closeable {
             Collection<DicomAttributeIndex> requested, Map<DicomAttributeIndex,ConversionFailureException> failed)
             throws IOException,SQLException;
 
-    Map<File,Map<DicomAttributeIndex,String>> getValuesForFilesMatching(Collection<DicomAttributeIndex> tags,
+    Map<URI,Map<DicomAttributeIndex,String>> getValuesForResourcesMatching(Collection<DicomAttributeIndex> tags,
             Map<?,String> constraints) throws SQLException;
 
-    void remove(Iterable<File> files) throws SQLException;
-    void remove(Map<?,String> constraints) throws SQLException;
-
     @Deprecated
-    interface Operator {
-        Set<DicomAttributeIndex> getTags();
-        void operate(ResultSet rs, File f, Map<DicomAttributeIndex,String> values) throws Exception;
-    }
+    void remove(Iterable<URI> resources) throws SQLException;
+    
+    @Deprecated
+    void remove(Map<?,String> constraints) throws SQLException;
 }

@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -60,7 +61,7 @@ public class EnumeratedMetadataStoreTest {
 
 	private Project project;
 	private File tempdir;
-	private List<File> files, otherFiles;
+	private List<URI> resources, otherResources;
 
 	@Before
 	public void setUp() throws IOException {
@@ -83,12 +84,12 @@ public class EnumeratedMetadataStoreTest {
 			copy.execute();
 		}
 
-		files = Lists.transform(Arrays.asList(filenames), new Function<String,File>() {
-			public File apply(final String name) { return new File(temp, name); }
+		resources = Lists.transform(Arrays.asList(filenames), new Function<String,URI>() {
+			public URI apply(final String name) { return new File(temp, name).toURI(); }
 		});
-		otherFiles = Lists.transform(Arrays.asList(otherFilenames), new Function<String,File>() {
-			public File apply(final String name) { return new File(fsdir, name); }
-		});
+		otherResources = Lists.transform(Arrays.asList(otherFilenames), new Function<String,URI>() {
+			public URI apply(final String name) { return new File(fsdir, name).toURI(); }
+		});		
 
 		assert null == tempdir;
 		tempdir = temp;
@@ -107,40 +108,41 @@ public class EnumeratedMetadataStoreTest {
 
 	@Test
 	public void testAddFileDicomObject() throws IOException,SQLException {
-		final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS);
+		final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
 		assertEquals(0, store.getSize());
 
 		final File f = new File(fsdir, otherFilenames[0]);
+		final URI uri = f.toURI();
 		final DicomObject o = DicomUtils.read(f, Math.max(Tag.StudyInstanceUID, Tag.SeriesInstanceUID));
-		store.add(f, o);
+		store.add(uri, o);
 		assertEquals(1, store.getSize());
-		assertTrue(store.getDataFiles().contains(f));
+		assertTrue(store.getResources().contains(uri));
 	}
 
 	@Test
 	public void testAddIterableOfFileProgressMonitorI()
 	throws IOException,SQLException {
-	    final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS);
+	    final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
 	    assertEquals(0, store.getSize());
 	    
-	    store.add(otherFiles);         // TODO: actually test the progress monitor
+	    store.add(otherResources);         // TODO: actually test the progress monitor
 	    assertEquals(otherFilenames.length, store.getSize());
 	}
 
 	@Test
 	public void testAddIterableOfFile()
     throws IOException,SQLException {
-        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS);
+        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
         
-        store.add(otherFiles);         // TODO: actually test the progress monitor
+        store.add(otherResources);         // TODO: actually test the progress monitor
         assertEquals(otherFilenames.length, store.getSize());
 	}
 
 
 	@Test(expected=SQLException.class)
 	public void testClose() throws IOException,SQLException {
-        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS);
+        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
 
 		store.close();
@@ -149,12 +151,12 @@ public class EnumeratedMetadataStoreTest {
 
 	@Test
 	public void testRemoveMapOfIntegerString() throws IOException,SQLException {
-        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS);
+        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir));
+        store.add(Arrays.asList(tempdir.toURI()));
 		assertEquals(filenames.length, store.getSize());
 
-		store.add(otherFiles);
+		store.add(otherResources);
 		assertEquals(filenames.length + otherFilenames.length, store.getSize());
 
 		store.remove(Collections.singletonMap(SERIES_NUMBER, "4"));
@@ -163,70 +165,70 @@ public class EnumeratedMetadataStoreTest {
 
 	@Test
 	public void testRemoveIterableOfFile() throws IOException,SQLException {
-        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS);
+        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir));
+        store.add(Arrays.asList(tempdir.toURI()));
         assertEquals(filenames.length, store.getSize());
 
-		store.add(otherFiles);
+		store.add(otherResources);
 		assertEquals(filenames.length + otherFilenames.length, store.getSize());
 
-		store.remove(files);
+		store.remove(resources);
 		assertEquals(otherFilenames.length, store.getSize());
 	}
 	
 	public void testRemovableEmptyFileIterable() throws IOException,SQLException {
-        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS);
+        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir));
+        store.add(Arrays.asList(tempdir.toURI()));
         assertEquals(filenames.length, store.getSize());
         
-        store.remove(new ArrayList<File>(0));
+        store.remove(Collections.<URI>emptySet());
         assertEquals(filenames.length, store.getSize());
 	}
 
 	@Test
 	public void testGetDataFiles() throws IOException,SQLException {
-        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS);
+        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir));
+        store.add(Arrays.asList(tempdir.toURI()));
         assertEquals(filenames.length, store.getSize());
-		final Set<File> files = store.getDataFiles();
+		final Set<URI> files = store.getResources();
 		assertEquals(filenames.length, files.size());
 		for (final String name : filenames) {
-			assertTrue(files.contains(new File(tempdir, name).getCanonicalFile()));
+			assertTrue(files.contains(new File(tempdir, name).toURI()));
 		}
 	}
 
 	@Test
 	public void testGetFilesForValues() throws IOException,SQLException {
-        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS);
+        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir));
+        store.add(Arrays.asList(tempdir.toURI()));
         assertEquals(filenames.length, store.getSize());
 		final Map<DicomAttributeIndex,ConversionFailureException> failures = Maps.newLinkedHashMap();
-		final Set<File> matches = store.getFilesForValues(Collections.singletonMap(SERIES_NUMBER, "5"), failures);
+		final Set<URI> matches = store.getResourcesForValues(Collections.singletonMap(SERIES_NUMBER, "5"), failures);
 		assertTrue(failures.isEmpty());
 		assertEquals(filenames_series_5.length, matches.size());
 		for (final String name : filenames_series_5) {
-			assertTrue(matches.contains(new File(tempdir, name).getCanonicalFile()));
+			assertTrue(matches.contains(new File(tempdir, name).toURI()));
 		}
 	}
 
 	@Test
 	public void testGetSize() throws IOException,SQLException {
-        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS);
+        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir));
+        store.add(Arrays.asList(tempdir.toURI()));
         assertEquals(filenames.length, store.getSize());
 	}
 
 	@Test
 	public void testGetTransferCapabilitiesStringMapOfIntegerString()
 	throws IOException,SQLException {
-        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS);
+        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir));
+        store.add(Arrays.asList(tempdir.toURI()));
         assertEquals(filenames.length, store.getSize());
 		final Map<DicomAttributeIndex,String> nullConstraints = Collections.emptyMap();
 		final TransferCapability tcs[] = store.getTransferCapabilities("SCP", nullConstraints);
@@ -236,20 +238,20 @@ public class EnumeratedMetadataStoreTest {
 	@Test
 	public void testGetTransferCapabilitiesStringIterableOfFile()
 	throws IOException,SQLException {
-        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS);
+        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir));
+        store.add(Arrays.asList(tempdir.toURI()));
         assertEquals(filenames.length, store.getSize());
-		final TransferCapability tcs[] = store.getTransferCapabilities("SCP", store.getDataFiles());
+		final TransferCapability tcs[] = store.getTransferCapabilities("SCP", store.getResources());
 		assertEquals(1, tcs.length);
 	}
 
 	@Test
 	public void testGetUniqueCombinations()
 	throws IOException,SQLException {
-        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS);
+        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir));
+        store.add(Arrays.asList(tempdir.toURI()));
         assertEquals(filenames.length, store.getSize());
 		final Map<DicomAttributeIndex,ConversionFailureException> failures = Maps.newLinkedHashMap();
 		final Set<Map<DicomAttributeIndex,String>> combs = store.getUniqueCombinations(Arrays.asList(SERIES_NUMBER, INSTANCE_NUMBER), failures);
@@ -264,9 +266,9 @@ public class EnumeratedMetadataStoreTest {
 	@Test
 	public void testGetUniqueCombinationsGivenValues()
 	throws IOException,SQLException {
-        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS);
+        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir));
+        store.add(Arrays.asList(tempdir.toURI()));
         assertEquals(filenames.length, store.getSize());
 		final Map<DicomAttributeIndex,ConversionFailureException> failures = Maps.newLinkedHashMap();
 		final Set<Map<DicomAttributeIndex,String>> combs = store.getUniqueCombinationsGivenValues(
@@ -279,9 +281,9 @@ public class EnumeratedMetadataStoreTest {
 	@Test
 	public void testGetUniqueValuesInt()
 	throws IOException,SQLException,ConversionFailureException {
-        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS);
+        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir));
+        store.add(Arrays.asList(tempdir.toURI()));
         assertEquals(filenames.length, store.getSize());
 		final Set<String> values = store.getUniqueValues(SERIES_NUMBER);
 		assertEquals(2, values.size());
@@ -293,9 +295,9 @@ public class EnumeratedMetadataStoreTest {
 	@Test
 	public void testGetUniqueValuesCollectionOfIntegerMapOfIntegerConversionFailureException()
 	throws IOException,SQLException {
-        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS);
+        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir));
+        store.add(Arrays.asList(tempdir.toURI()));
         assertEquals(filenames.length, store.getSize());
 		final Map<DicomAttributeIndex,ConversionFailureException> failures = Maps.newLinkedHashMap();
 		final SetMultimap<DicomAttributeIndex,String> values = store.getUniqueValues(TAGS, failures);
@@ -309,21 +311,21 @@ public class EnumeratedMetadataStoreTest {
 	@Test
 	public void testGetValuesForFilesMatching()
 	throws IOException,SQLException {
-        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS);
+        final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir));
+        store.add(Arrays.asList(tempdir.toURI()));
         assertEquals(filenames.length, store.getSize());
 		final Map<DicomAttributeIndex,ConversionFailureException> failures = Maps.newLinkedHashMap();
-		final Map<File,Map<DicomAttributeIndex,String>> values = store.getValuesForFilesMatching(
+		final Map<URI,Map<DicomAttributeIndex,String>> values = store.getValuesForResourcesMatching(
 				Arrays.asList(SERIES_INSTANCE_UID, INSTANCE_NUMBER), Collections.singletonMap(SERIES_NUMBER, "5"));
 		assertTrue(failures.isEmpty());
 		assertEquals(filenames_series_5.length, values.size());
 		for (final String name : filenames_series_5) {
-			assertTrue(values.containsKey(new File(tempdir, name).getCanonicalFile()));
+			assertTrue(values.containsKey(new File(tempdir, name).toURI()));
 		}
 		final Set<String> seriesUIDs = new LinkedHashSet<String>();
 		final Set<String> instanceNumbers = new LinkedHashSet<String>();
-		for (final Map.Entry<File,Map<DicomAttributeIndex,String>> me : values.entrySet()) {
+		for (final Map.Entry<URI,Map<DicomAttributeIndex,String>> me : values.entrySet()) {
 			seriesUIDs.add(me.getValue().get(SERIES_INSTANCE_UID));
 			instanceNumbers.add(me.getValue().get(INSTANCE_NUMBER));
 		}

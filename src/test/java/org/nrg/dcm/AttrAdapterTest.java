@@ -52,8 +52,8 @@ public class AttrAdapterTest {
                 STUDY_DATE, STUDY_TIME, PIXEL_SPACING, SLICE_THICKNESS, SERIES_NUMBER
                 );
         try {
-            fs = EnumeratedMetadataStore.createHSQLDBBacked(tags);
-            fs.add(Collections.singleton(fsdir));
+            fs = EnumeratedMetadataStore.createHSQLDBBacked(tags, FileURIOpener.getInstance());
+            fs.add(Collections.singleton(fsdir.toURI()));
         } catch (IOException e) {
             throw new RuntimeException(e);
         } catch (SQLException e) {

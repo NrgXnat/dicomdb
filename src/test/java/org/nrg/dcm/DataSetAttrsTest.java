@@ -12,6 +12,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
 import java.util.Set;
 import java.util.zip.GZIPInputStream;
 
@@ -21,6 +22,8 @@ import org.dcm4che2.io.DicomInputStream;
 import org.dcm4che2.io.DicomOutputStream;
 import org.junit.Test;
 import org.nrg.attr.ConversionFailureException;
+import org.nrg.util.IOUtils;
+import org.nrg.util.IOUtils.Opener;
 
 import com.google.common.collect.Sets;
 
@@ -90,7 +93,7 @@ public class DataSetAttrsTest {
 
 
     private static final void makeFMIlessCopy(final File dest, final File source)
-    throws IOException {
+            throws IOException {
         final DicomObject o = readPart10File(source);
         final DicomOutputStream dos = new DicomOutputStream(dest);
         try {
@@ -102,34 +105,19 @@ public class DataSetAttrsTest {
 
 
     @Test
-    public final void testDataSetAttrsFileSetOfInteger() {
+    public final void testDataSetAttrsFileSetOfInteger() throws IOException {
         Set<DicomAttributeIndex> attrs = Sets.newHashSet();
-
-        // do it once with an empty attribute set...
-        // empty attribute set is no longer allowed
-        //    try {
-        //      DataSetAttrs dsa = new DataSetAttrs(file, attrs);
-        //      assertNotNull(dsa);
-        //    } catch (IOException e) {
-        //      fail("DataSetAttrs() generated an IOException: " + e);
-        //    }
-
         attrs.add(SEQUENCE_NAME);
         attrs.add(ACQUISITION_DATE);
         attrs.add(ACQUISITION_TIME);
         attrs.add(OPERATORS_NAME);
 
-        // and again with a nonempty set
-        try {
-            DataSetAttrs dsa = new DataSetAttrs(file, attrs);
-            assertNotNull(dsa);
-        } catch (IOException e) {
-            fail("DataSetAttrs() generated an IOException: " + e);
-        }
+        DataSetAttrs dsa = DataSetAttrs.create(file.toURI(), attrs, FileURIOpener.getInstance());
+        assertNotNull(dsa);
     }
 
     @Test
-    public final void testGet() {
+    public final void testGet() throws IOException,ConversionFailureException {
         Set<DicomAttributeIndex> attrs = Sets.newHashSet();
         DataSetAttrs dsa;
 
@@ -137,14 +125,8 @@ public class DataSetAttrsTest {
 
         // test some values without conversions,
         // and at least one value of each type requiring conversion
-        try {
-            dsa = new DataSetAttrs(file, attrs);
-            assertNotNull(dsa);
-            assertEquals(sequenceName, dsa.get(SEQUENCE_NAME));
-        } catch (IOException e) {
-            fail("DataSetAttrs() generated an IOException: " + e);
-        } catch (ConversionFailureException e) {
-            fail("DataSetAttrs() generated a conversion failure exception: " + e);
-        }
+        dsa = DataSetAttrs.create(file.toURI(), attrs, FileURIOpener.getInstance());
+        assertNotNull(dsa);
+        assertEquals(sequenceName, dsa.get(SEQUENCE_NAME));
     }
 }

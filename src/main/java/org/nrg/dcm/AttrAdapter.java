@@ -3,21 +3,20 @@
  */
 package org.nrg.dcm;
 
-import java.io.File;
 import java.io.IOException;
+import java.net.URI;
 import java.sql.SQLException;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
-import java.lang.String;
 
 import org.nrg.attr.AbstractAttrAdapter;
+import org.nrg.attr.ConversionFailureException;
 import org.nrg.attr.EvaluableAttrDef;
 import org.nrg.attr.ExtAttrDef;
 import org.nrg.attr.ExtAttrException;
 import org.nrg.attr.ExtAttrValue;
 import org.nrg.attr.NoUniqueValueException;
-import org.nrg.attr.ConversionFailureException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -79,11 +78,11 @@ public class AttrAdapter extends AbstractAttrAdapter<DicomAttributeIndex,String>
      * @throws NoUniqueValueException
      * @throws ExtAttrConversionException
      */
-    public ListMultimap<File,ExtAttrValue> getValuesForFiles()
+    public ListMultimap<URI,ExtAttrValue> getValuesForResources()
             throws IOException,SQLException {
-        final ListMultimap<File,ExtAttrValue> values = ArrayListMultimap.create();  
-        for (final Map.Entry<File,Map<DicomAttributeIndex,String>> fme
-                : store.getValuesForFilesMatching(getDefs().getNativeAttrs(), context).entrySet()) {
+        final ListMultimap<URI,ExtAttrValue> values = ArrayListMultimap.create();  
+        for (final Map.Entry<URI,Map<DicomAttributeIndex,String>> fme
+                : store.getValuesForResourcesMatching(getDefs().getNativeAttrs(), context).entrySet()) {
             final Iterable<Map<DicomAttributeIndex,String>> vals = Collections.singletonList(fme.getValue());
             for (final ExtAttrDef<DicomAttributeIndex> ea : getDefs()) {
                 try {
