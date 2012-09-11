@@ -48,7 +48,7 @@ import org.nrg.progress.NullProgressUpdater;
 import org.nrg.progress.ProgressMonitorI;
 import org.nrg.progress.ProgressUpdater;
 import org.nrg.progress.ProgressUpdaterFactory;
-import org.nrg.util.IOUtils.Opener;
+import org.nrg.util.Opener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

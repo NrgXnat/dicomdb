@@ -1,4 +1,4 @@
-package org.nrg.dcm;
+package org.nrg.util;
 
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -6,7 +6,6 @@ import java.io.InputStream;
 import java.net.URI;
 import java.util.zip.GZIPInputStream;
 
-import org.nrg.util.IOUtils.Opener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

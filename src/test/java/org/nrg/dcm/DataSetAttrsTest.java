@@ -5,14 +5,12 @@ package org.nrg.dcm;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.fail;
 
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URI;
 import java.util.Set;
 import java.util.zip.GZIPInputStream;
 
@@ -22,8 +20,7 @@ import org.dcm4che2.io.DicomInputStream;
 import org.dcm4che2.io.DicomOutputStream;
 import org.junit.Test;
 import org.nrg.attr.ConversionFailureException;
-import org.nrg.util.IOUtils;
-import org.nrg.util.IOUtils.Opener;
+import org.nrg.util.FileURIOpener;
 
 import com.google.common.collect.Sets;
 

@@ -12,7 +12,7 @@ import java.util.SortedSet;
 import org.dcm4che2.data.DicomObject;
 import org.dcm4che2.data.Tag;
 import org.nrg.attr.ConversionFailureException;
-import org.nrg.util.IOUtils.Opener;
+import org.nrg.util.Opener;
 
 import com.google.common.base.Function;
 import com.google.common.collect.Iterables;

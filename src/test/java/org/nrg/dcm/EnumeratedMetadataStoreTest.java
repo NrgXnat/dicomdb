@@ -25,6 +25,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.nrg.attr.ConversionFailureException;
+import org.nrg.util.FileURIOpener;
 
 import com.google.common.base.Function;
 import com.google.common.collect.ImmutableList;

@@ -24,6 +24,7 @@ import org.nrg.attr.ExtAttrException;
 import org.nrg.attr.ExtAttrValue;
 import org.nrg.attr.MultiValueAttrDef;
 import org.nrg.attr.NoUniqueValueException;
+import org.nrg.util.FileURIOpener;
 
 import com.google.common.base.Predicate;
 import com.google.common.collect.Collections2;
