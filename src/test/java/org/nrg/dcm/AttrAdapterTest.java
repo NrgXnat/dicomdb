@@ -9,6 +9,8 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Collection;
@@ -54,10 +56,12 @@ public class AttrAdapterTest {
                 );
         try {
             fs = EnumeratedMetadataStore.createHSQLDBBacked(tags, FileURIOpener.getInstance());
-            fs.add(Collections.singleton(fsdir.toURI()));
+            fs.add(Collections.singleton(new URI(fsdir.getPath())));
         } catch (IOException e) {
             throw new RuntimeException(e);
         } catch (SQLException e) {
+            throw new RuntimeException(e);
+        } catch (URISyntaxException e) {
             throw new RuntimeException(e);
         }
     }

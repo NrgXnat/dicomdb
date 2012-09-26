@@ -11,6 +11,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.Set;
 import java.util.zip.GZIPInputStream;
 
@@ -102,19 +104,19 @@ public class DataSetAttrsTest {
 
 
     @Test
-    public final void testDataSetAttrsFileSetOfInteger() throws IOException {
+    public final void testDataSetAttrsFileSetOfInteger() throws IOException,URISyntaxException {
         Set<DicomAttributeIndex> attrs = Sets.newHashSet();
         attrs.add(SEQUENCE_NAME);
         attrs.add(ACQUISITION_DATE);
         attrs.add(ACQUISITION_TIME);
         attrs.add(OPERATORS_NAME);
 
-        DataSetAttrs dsa = DataSetAttrs.create(file.toURI(), attrs, FileURIOpener.getInstance());
+        DataSetAttrs dsa = DataSetAttrs.create(new URI(file.getPath()), attrs, FileURIOpener.getInstance());
         assertNotNull(dsa);
     }
 
     @Test
-    public final void testGet() throws IOException,ConversionFailureException {
+    public final void testGet() throws IOException,ConversionFailureException,URISyntaxException {
         Set<DicomAttributeIndex> attrs = Sets.newHashSet();
         DataSetAttrs dsa;
 
@@ -122,7 +124,7 @@ public class DataSetAttrsTest {
 
         // test some values without conversions,
         // and at least one value of each type requiring conversion
-        dsa = DataSetAttrs.create(file.toURI(), attrs, FileURIOpener.getInstance());
+        dsa = DataSetAttrs.create(new URI(file.getPath()), attrs, FileURIOpener.getInstance());
         assertNotNull(dsa);
         assertEquals(sequenceName, dsa.get(SEQUENCE_NAME));
     }

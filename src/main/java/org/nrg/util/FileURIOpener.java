@@ -1,9 +1,11 @@
 package org.nrg.util;
 
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.zip.GZIPInputStream;
 
 import org.slf4j.Logger;
@@ -15,10 +17,27 @@ import org.slf4j.LoggerFactory;
  *
  */
 public class FileURIOpener implements Opener<URI> {
-    private final Logger logger = LoggerFactory.getLogger(FileURIOpener.class);
+    /**
+     * Returns a relative (no scheme) URI for the provided (possibly absolute) File
+     * @param f
+     * @return
+     */
+    public static URI toURI(final File f) {
+        try {
+            return new URI(f.getPath());
+        } catch (URISyntaxException e) {
+            return f.toURI();
+        }
+    }
     
-    private FileURIOpener() {}
+    private final Logger logger = LoggerFactory.getLogger(FileURIOpener.class);
 
+    private static FileURIOpener instance = new FileURIOpener();
+    
+    public static FileURIOpener getInstance() { return instance; }
+
+    private FileURIOpener() {}
+    
     /*
      * (non-Javadoc)
      * @see org.nrg.util.IOUtils.Opener#open(java.lang.Object)
@@ -30,8 +49,4 @@ public class FileURIOpener implements Opener<URI> {
         final InputStream in = new FileInputStream(uri.getPath());
         return path.endsWith(".gz") ? new GZIPInputStream(in) : in;
     }
-    
-    private static FileURIOpener instance = new FileURIOpener();
-    
-    public static FileURIOpener getInstance() { return instance; }
 }

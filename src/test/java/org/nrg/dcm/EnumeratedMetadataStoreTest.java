@@ -1,12 +1,14 @@
 package org.nrg.dcm;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -64,6 +66,18 @@ public class EnumeratedMetadataStoreTest {
 	private File tempdir;
 	private List<URI> resources, otherResources;
 
+	private static URI toURI(final File f) {
+	    try {
+	        return new URI(f.getPath());
+	    } catch (URISyntaxException e) {
+	        return f.toURI();
+	    }
+	}
+	
+	private static URI toURI(final File dir, final String name) {
+	    return toURI(new File(dir, name));
+	}
+	
 	@Before
 	public void setUp() throws IOException {
 		final File temp = File.createTempFile("EnumeratedMetadataStore", "test").getCanonicalFile();
@@ -86,10 +100,10 @@ public class EnumeratedMetadataStoreTest {
 		}
 
 		resources = Lists.transform(Arrays.asList(filenames), new Function<String,URI>() {
-			public URI apply(final String name) { return new File(temp, name).toURI(); }
+			public URI apply(final String name) { return toURI(temp, name); }
 		});
 		otherResources = Lists.transform(Arrays.asList(otherFilenames), new Function<String,URI>() {
-			public URI apply(final String name) { return new File(fsdir, name).toURI(); }
+			public URI apply(final String name) { return toURI(fsdir, name); }
 		});		
 
 		assert null == tempdir;
@@ -113,7 +127,7 @@ public class EnumeratedMetadataStoreTest {
 		assertEquals(0, store.getSize());
 
 		final File f = new File(fsdir, otherFilenames[0]);
-		final URI uri = f.toURI();
+		final URI uri = toURI(f);
 		final DicomObject o = DicomUtils.read(f, Math.max(Tag.StudyInstanceUID, Tag.SeriesInstanceUID));
 		store.add(uri, o);
 		assertEquals(1, store.getSize());
@@ -154,7 +168,7 @@ public class EnumeratedMetadataStoreTest {
 	public void testRemoveMapOfIntegerString() throws IOException,SQLException {
         final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir.toURI()));
+        store.add(Arrays.asList(toURI(tempdir)));
 		assertEquals(filenames.length, store.getSize());
 
 		store.add(otherResources);
@@ -168,7 +182,7 @@ public class EnumeratedMetadataStoreTest {
 	public void testRemoveIterableOfFile() throws IOException,SQLException {
         final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir.toURI()));
+        store.add(Arrays.asList(toURI(tempdir)));
         assertEquals(filenames.length, store.getSize());
 
 		store.add(otherResources);
@@ -181,7 +195,7 @@ public class EnumeratedMetadataStoreTest {
 	public void testRemovableEmptyFileIterable() throws IOException,SQLException {
         final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir.toURI()));
+        store.add(Arrays.asList(toURI(tempdir)));
         assertEquals(filenames.length, store.getSize());
         
         store.remove(Collections.<URI>emptySet());
@@ -189,15 +203,15 @@ public class EnumeratedMetadataStoreTest {
 	}
 
 	@Test
-	public void testGetDataFiles() throws IOException,SQLException {
+	public void testGetDataFiles() throws IOException,SQLException,URISyntaxException {
         final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir.toURI()));
+        store.add(Arrays.asList(new URI(tempdir.getPath())));
         assertEquals(filenames.length, store.getSize());
 		final Set<URI> files = store.getResources();
 		assertEquals(filenames.length, files.size());
 		for (final String name : filenames) {
-			assertTrue(files.contains(new File(tempdir, name).toURI()));
+			assertTrue(files.contains(toURI(tempdir, name)));
 		}
 	}
 
@@ -205,14 +219,14 @@ public class EnumeratedMetadataStoreTest {
 	public void testGetFilesForValues() throws IOException,SQLException {
         final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir.toURI()));
+        store.add(Arrays.asList(toURI(tempdir)));
         assertEquals(filenames.length, store.getSize());
 		final Map<DicomAttributeIndex,ConversionFailureException> failures = Maps.newLinkedHashMap();
 		final Set<URI> matches = store.getResourcesForValues(Collections.singletonMap(SERIES_NUMBER, "5"), failures);
 		assertTrue(failures.isEmpty());
 		assertEquals(filenames_series_5.length, matches.size());
 		for (final String name : filenames_series_5) {
-			assertTrue(matches.contains(new File(tempdir, name).toURI()));
+			assertTrue(matches.contains(toURI(tempdir, name)));
 		}
 	}
 
@@ -220,7 +234,7 @@ public class EnumeratedMetadataStoreTest {
 	public void testGetSize() throws IOException,SQLException {
         final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir.toURI()));
+        store.add(Arrays.asList(toURI(tempdir)));
         assertEquals(filenames.length, store.getSize());
 	}
 
@@ -229,7 +243,7 @@ public class EnumeratedMetadataStoreTest {
 	throws IOException,SQLException {
         final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir.toURI()));
+        store.add(Arrays.asList(toURI(tempdir)));
         assertEquals(filenames.length, store.getSize());
 		final Map<DicomAttributeIndex,String> nullConstraints = Collections.emptyMap();
 		final TransferCapability tcs[] = store.getTransferCapabilities("SCP", nullConstraints);
@@ -241,7 +255,7 @@ public class EnumeratedMetadataStoreTest {
 	throws IOException,SQLException {
         final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir.toURI()));
+        store.add(Arrays.asList(toURI(tempdir)));
         assertEquals(filenames.length, store.getSize());
 		final TransferCapability tcs[] = store.getTransferCapabilities("SCP", store.getResources());
 		assertEquals(1, tcs.length);
@@ -252,7 +266,7 @@ public class EnumeratedMetadataStoreTest {
 	throws IOException,SQLException {
         final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir.toURI()));
+        store.add(Arrays.asList(toURI(tempdir)));
         assertEquals(filenames.length, store.getSize());
 		final Map<DicomAttributeIndex,ConversionFailureException> failures = Maps.newLinkedHashMap();
 		final Set<Map<DicomAttributeIndex,String>> combs = store.getUniqueCombinations(Arrays.asList(SERIES_NUMBER, INSTANCE_NUMBER), failures);
@@ -269,7 +283,7 @@ public class EnumeratedMetadataStoreTest {
 	throws IOException,SQLException {
         final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir.toURI()));
+        store.add(Arrays.asList(toURI(tempdir)));
         assertEquals(filenames.length, store.getSize());
 		final Map<DicomAttributeIndex,ConversionFailureException> failures = Maps.newLinkedHashMap();
 		final Set<Map<DicomAttributeIndex,String>> combs = store.getUniqueCombinationsGivenValues(
@@ -284,7 +298,7 @@ public class EnumeratedMetadataStoreTest {
 	throws IOException,SQLException,ConversionFailureException {
         final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir.toURI()));
+        store.add(Arrays.asList(toURI(tempdir)));
         assertEquals(filenames.length, store.getSize());
 		final Set<String> values = store.getUniqueValues(SERIES_NUMBER);
 		assertEquals(2, values.size());
@@ -298,7 +312,7 @@ public class EnumeratedMetadataStoreTest {
 	throws IOException,SQLException {
         final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir.toURI()));
+        store.add(Arrays.asList(toURI(tempdir)));
         assertEquals(filenames.length, store.getSize());
 		final Map<DicomAttributeIndex,ConversionFailureException> failures = Maps.newLinkedHashMap();
 		final SetMultimap<DicomAttributeIndex,String> values = store.getUniqueValues(TAGS, failures);
@@ -314,7 +328,7 @@ public class EnumeratedMetadataStoreTest {
 	throws IOException,SQLException {
         final DicomMetadataStore store = EnumeratedMetadataStore.createHSQLDBBacked(TAGS, FileURIOpener.getInstance());
         assertEquals(0, store.getSize());
-        store.add(Arrays.asList(tempdir.toURI()));
+        store.add(Arrays.asList(toURI(tempdir)));
         assertEquals(filenames.length, store.getSize());
 		final Map<DicomAttributeIndex,ConversionFailureException> failures = Maps.newLinkedHashMap();
 		final Map<URI,Map<DicomAttributeIndex,String>> values = store.getValuesForResourcesMatching(
@@ -322,7 +336,7 @@ public class EnumeratedMetadataStoreTest {
 		assertTrue(failures.isEmpty());
 		assertEquals(filenames_series_5.length, values.size());
 		for (final String name : filenames_series_5) {
-			assertTrue(values.containsKey(new File(tempdir, name).toURI()));
+			assertTrue(values.containsKey(toURI(tempdir, name)));
 		}
 		final Set<String> seriesUIDs = new LinkedHashSet<String>();
 		final Set<String> instanceNumbers = new LinkedHashSet<String>();
