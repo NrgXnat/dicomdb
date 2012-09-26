@@ -64,9 +64,7 @@ public interface DicomMetadataStore extends Closeable {
     Map<URI,Map<DicomAttributeIndex,String>> getValuesForResourcesMatching(Collection<DicomAttributeIndex> tags,
             Map<?,String> constraints) throws SQLException;
 
-    @Deprecated
     void remove(Iterable<URI> resources) throws SQLException;
     
-    @Deprecated
     void remove(Map<?,String> constraints) throws SQLException;
 }

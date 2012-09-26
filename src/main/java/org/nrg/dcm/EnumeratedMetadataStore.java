@@ -172,7 +172,13 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore,Closeab
     private static final ProgressUpdaterFactory progressUpdaterFactory = ProgressUpdaterFactory.getFactory();
 
     private final static Function<File,URI> toURI = new Function<File,URI>() {
-        public URI apply(final File f) { return f.toURI(); }
+        public URI apply(final File f) {
+            try {
+                return new URI(f.getPath());
+            } catch (URISyntaxException e) {
+                return f.toURI();
+            }
+        }
     };
 
     private static DataSource buildHSQLDataSource(final Map<String,String> options,
