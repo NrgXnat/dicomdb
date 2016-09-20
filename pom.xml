@@ -1,6 +1,29 @@
+<!--
+  ~ DicomDB: pom.xml
+  ~ XNAT http://www.xnat.org
+  ~ Copyright (c) 2016, Washington University School of Medicine
+  ~ All Rights Reserved
+  ~
+  ~ Released under the Simplified BSD.
+  -->
+
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
     <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.nrg</groupId>
+        <artifactId>parent</artifactId>
+        <version>1.7.0</version>
+    </parent>
+
+    <artifactId>DicomDB</artifactId>
+    <version>5.0.1</version>
+
+    <name>DicomDB</name>
+    <description>Backing database for managing DICOM metadata from multiple files</description>
+    <url>http://nrg.wustl.edu</url>
+
     <issueManagement>
         <system>JIRA</system>
         <url>http://issues.xnat.org</url>
@@ -11,81 +34,19 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
-    <build>
-        <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <version>2.3.2</version>
-                <configuration>
-                    <source>1.7</source>
-                    <target>1.7</target>
-                </configuration>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-source-plugin</artifactId>
-                <version>2.4</version>
-                <executions>
-                    <execution>
-                        <id>attach-sources</id>
-                        <goals>
-                            <goal>jar</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-javadoc-plugin</artifactId>
-                <version>2.10.3</version>
-                <executions>
-                    <execution>
-                        <id>attach-javadocs</id>
-                        <goals>
-                            <goal>jar</goal>
-                        </goals>
-                    </execution>
-                </executions>
-                <configuration>
-                    <quiet>true</quiet>
-                </configuration>
-            </plugin>
-        </plugins>
-    </build>
-    <groupId>org.nrg</groupId>
-    <artifactId>DicomDB</artifactId>
-    <packaging>jar</packaging>
-    <name>DicomDB</name>
-    <version>5.0.0</version>
-    <description>Backing database for managing DICOM metadata from multiple files</description>
-    <url>http://nrg.wustl.edu</url>
-    <repositories>
-        <repository>
-            <id>dcm4che</id>
-            <url>http://www.dcm4che.org/maven2/</url>
-        </repository>
-        <repository>
-            <id>org.nrg.maven.artifacts.release</id>
-            <url>http://nrgxnat.artifactoryonline.com/nrgxnat/libs-release</url>
-        </repository>
-    </repositories>
+
     <dependencies>
         <dependency>
             <groupId>junit</groupId>
             <artifactId>junit</artifactId>
-            <version>4.8.2</version>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.nrg</groupId>
             <artifactId>ExtAttr</artifactId>
-            <version>4.0.0</version>
         </dependency>
         <dependency>
             <groupId>org.nrg</groupId>
             <artifactId>DicomUtils</artifactId>
-            <version>1.2.0</version>
         </dependency>
         <dependency>
             <groupId>hsqldb</groupId>
@@ -95,50 +56,42 @@
         <dependency>
             <groupId>dcm4che</groupId>
             <artifactId>dcm4che-core</artifactId>
-            <version>2.0.25</version>
         </dependency>
         <dependency>
             <groupId>dcm4che</groupId>
             <artifactId>dcm4che-net</artifactId>
-            <version>2.0.25</version>
         </dependency>
         <dependency>
             <groupId>commons-lang</groupId>
             <artifactId>commons-lang</artifactId>
-            <version>2.5</version>
-        </dependency>
-        <dependency>
-            <groupId>ant</groupId>
-            <artifactId>ant</artifactId>
-            <version>1.7.0</version>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
-            <version>[1.6.1,)</version>
-        </dependency>
-        <dependency>
-            <groupId>org.slf4j</groupId>
-            <artifactId>slf4j-log4j12</artifactId>
-            <version>[1.6.1,)</version>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>com.google.guava</groupId>
             <artifactId>guava</artifactId>
-            <version>12.0.1</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.apache.ant</groupId>
+            <artifactId>ant</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-log4j12</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.mockito</groupId>
             <artifactId>mockito-all</artifactId>
-            <version>1.8.5</version>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>log4j</groupId>
             <artifactId>log4j</artifactId>
-            <version>1.2.15</version>
             <scope>test</scope>
             <exclusions>
                 <exclusion>
@@ -160,20 +113,50 @@
             </exclusions>
         </dependency>
     </dependencies>
-    <distributionManagement>
+
+    <build>
+        <plugins>
+            <plugin>
+                <artifactId>maven-compiler-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <artifactId>maven-source-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <artifactId>maven-javadoc-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+
+    <repositories>
         <repository>
-            <id>XNAT Artifactory</id>
-            <name>XNAT Maven Library Release</name>
-            <url>
-                http://nrgxnat.artifactoryonline.com/nrgxnat/libs-release-local
-            </url>
+            <id>central</id>
+            <url>http://search.maven.org/maven2</url>
         </repository>
-        <snapshotRepository>
-            <id>XNAT Artifactory</id>
-            <name>XNAT Maven Library Snapshots</name>
-            <url>
-                http://nrgxnat.artifactoryonline.com/nrgxnat/libs-snapshot-local
-            </url>
-        </snapshotRepository>
-    </distributionManagement>
+        <repository>
+            <id>dcm4che</id>
+            <url>http://www.dcm4che.org/maven2/</url>
+        </repository>
+        <repository>
+            <id>org.nrg.maven.artifacts.release</id>
+            <url>http://nrgxnat.artifactoryonline.com/nrgxnat/libs-release</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+        <repository>
+            <id>org.nrg.maven.artifacts.snapshot</id>
+            <url>http://nrgxnat.artifactoryonline.com/nrgxnat/libs-snapshot</url>
+            <releases>
+                <enabled>false</enabled>
+            </releases>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
+
 </project>

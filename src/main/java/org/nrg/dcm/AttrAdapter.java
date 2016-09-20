@@ -1,5 +1,10 @@
 /*
- * Copyright (c) 2006-2012 Washington University
+ * DicomDB: org.nrg.dcm.AttrAdapter
+ * XNAT http://www.xnat.org
+ * Copyright (c) 2016, Washington University School of Medicine
+ * All Rights Reserved
+ *
+ * Released under the Simplified BSD.
  */
 package org.nrg.dcm;
 

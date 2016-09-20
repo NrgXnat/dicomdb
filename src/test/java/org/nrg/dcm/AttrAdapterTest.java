@@ -1,72 +1,51 @@
-/**
- * Copyright (c) 2006-2010 Washington University
+/*
+ * DicomDB: org.nrg.dcm.AttrAdapterTest
+ * XNAT http://www.xnat.org
+ * Copyright (c) 2016, Washington University School of Medicine
+ * All Rights Reserved
+ *
+ * Released under the Simplified BSD.
  */
 package org.nrg.dcm;
-
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
-
-import java.io.File;
-import java.io.IOException;
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.sql.SQLException;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-
-import org.dcm4che2.data.Tag;
-import org.junit.Test;
-import org.nrg.attr.BasicExtAttrValue;
-import org.nrg.attr.ExtAttrDef;
-import org.nrg.attr.ExtAttrException;
-import org.nrg.attr.ExtAttrValue;
-import org.nrg.attr.MultiValueAttrDef;
-import org.nrg.attr.NoUniqueValueException;
-import org.nrg.util.FileURIOpener;
 
 import com.google.common.base.Predicate;
 import com.google.common.collect.Collections2;
 import com.google.common.collect.Maps;
+import org.dcm4che2.data.Tag;
+import org.junit.Before;
+import org.junit.Test;
+import org.nrg.attr.*;
+import org.nrg.util.FileURIOpener;
+
+import java.io.IOException;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.sql.SQLException;
+import java.util.*;
+
+import static org.junit.Assert.*;
 
 
 @SuppressWarnings("unchecked")
 public class AttrAdapterTest {
-    // Uses sample data available here:
-    // http://nrg.wustl.edu/projects/DICOM/sample1.zip
-    final static private File fsdir = new File(System.getProperty("sample.data.dir"));
-    final static String[] filenames = {
-        "1.MR.head_DHead.4.3.20061214.091206.156000.0506717986.dcm.gz",
-        "1.MR.head_DHead.4.11.20061214.091206.156000.8007818018.dcm.gz",
-        "1.MR.head_DHead.4.12.20061214.091206.156000.6027118028.dcm.gz"
-    };
-    final static DicomMetadataStore fs;
-    final static DicomAttributeIndex STUDY_DATE = new FixedDicomAttributeIndex(Tag.StudyDate);
-    final static DicomAttributeIndex STUDY_TIME = new FixedDicomAttributeIndex(Tag.StudyTime);
-    final static DicomAttributeIndex PIXEL_SPACING = new FixedDicomAttributeIndex(Tag.PixelSpacing);
-    final static DicomAttributeIndex SLICE_THICKNESS = new FixedDicomAttributeIndex(Tag.SliceThickness);
-    final static DicomAttributeIndex SERIES_NUMBER = new FixedDicomAttributeIndex(Tag.SeriesNumber);
-    final static DicomAttributeIndex PATIENT_ID = new FixedDicomAttributeIndex(Tag.PatientID);
-    static {
-        final Collection<DicomAttributeIndex> tags = Arrays.asList(
-                STUDY_DATE, STUDY_TIME, PIXEL_SPACING, SLICE_THICKNESS, SERIES_NUMBER
-                );
-        try {
-            fs = EnumeratedMetadataStore.createHSQLDBBacked(tags, FileURIOpener.getInstance());
-            fs.add(Collections.singleton(new URI(fsdir.getPath())));
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        } catch (SQLException e) {
-            throw new RuntimeException(e);
-        } catch (URISyntaxException e) {
-            throw new RuntimeException(e);
-        }
+    private final static DicomAttributeIndex STUDY_DATE = new FixedDicomAttributeIndex(Tag.StudyDate);
+    private final static DicomAttributeIndex STUDY_TIME = new FixedDicomAttributeIndex(Tag.StudyTime);
+    private final static DicomAttributeIndex PIXEL_SPACING = new FixedDicomAttributeIndex(Tag.PixelSpacing);
+    private final static DicomAttributeIndex SLICE_THICKNESS = new FixedDicomAttributeIndex(Tag.SliceThickness);
+    private final static DicomAttributeIndex SERIES_NUMBER = new FixedDicomAttributeIndex(Tag.SeriesNumber);
+    private final static Collection<DicomAttributeIndex> tags = Arrays.asList(STUDY_DATE, STUDY_TIME, PIXEL_SPACING, SLICE_THICKNESS, SERIES_NUMBER);
+
+    private DicomMetadataStore fs;
+
+    @Before
+    public void setUp() throws IOException, SQLException, URISyntaxException {
+        fs = EnumeratedMetadataStore.createHSQLDBBacked(tags, FileURIOpener.getInstance());
+        final URL resource = getClass().getClassLoader().getResource("dicom");
+        assertNotNull(resource);
+        fs.add(Collections.singleton(resource.toURI()));
     }
 
-    @Test
+        @Test
     public final void testAttrAdapter() {
         AttrAdapter aa = new AttrAdapter(fs);
         assertNotNull(aa);
@@ -78,16 +57,17 @@ public class AttrAdapterTest {
         aa.add(new TestAttrDef.Text("just date", Tag.StudyDate));
     }
 
-
     @Test
     public final void testGetValuesGiven() throws ExtAttrException {
-        final Map<ExtAttrDef<DicomAttributeIndex>,Throwable> failures = Maps.newHashMap();
-        final AttrAdapter aa = new AttrAdapter(fs);
-        aa.add(new TestAttrDef.Abstract<String>("voxelRes",
+        final Map<ExtAttrDef<DicomAttributeIndex>, Throwable> failures = Maps.newHashMap();
+        final AttrAdapter adapter = new AttrAdapter(fs);
+        adapter.add(new TestAttrDef.Abstract<String>("voxelRes",
                 PIXEL_SPACING, SLICE_THICKNESS) {
-            public String start() { return null; }
+            public String start() {
+                return null;
+            }
 
-            public String foldl(final String a, final Map<? extends DicomAttributeIndex,? extends String> m)
+            public String foldl(final String a, final Map<? extends DicomAttributeIndex, ? extends String> m)
                     throws NoUniqueValueException {
                 final String vrxy = m.get(PIXEL_SPACING).replaceAll("\\\\", ", ");
                 final String v = vrxy + ", " + m.get(SLICE_THICKNESS);
@@ -102,30 +82,31 @@ public class AttrAdapterTest {
                 return Collections.<ExtAttrValue>singleton(new BasicExtAttrValue(getName(), value));
             }
         });
-        aa.add(new TestAttrDef.Empty("empty"));
-        Map<DicomAttributeIndex,String> scanSpec = Maps.newHashMap();
+        adapter.add(new TestAttrDef.Empty("empty"));
+        Map<DicomAttributeIndex, String> scanSpec = Maps.newHashMap();
         scanSpec.put(SERIES_NUMBER, "4");
-        List<ExtAttrValue> vals = aa.getValuesGiven(scanSpec, failures);
+        List<ExtAttrValue> values = adapter.getValuesGiven(scanSpec, failures);
         assertTrue(failures.isEmpty());
 
-        assertNotNull(vals);
-        assert vals != null;
-        assertEquals(2, vals.size());
-        ExtAttrValue val = vals.get(0);
-        assertEquals("voxelRes", val.getName());
-        assertEquals("1, 1, 1", val.getText());
-        assertEquals("empty", vals.get(1).getName());
+        assertNotNull(values);
+        assertEquals(2, values.size());
+        final ExtAttrValue value = values.get(0);
+        assertEquals("voxelRes", value.getName());
+        assertEquals("1, 1, 1", value.getText());
+        assertEquals("empty", values.get(1).getName());
     }
 
     @Test
     public final void testGetValues() throws ExtAttrException {
-        final Map<ExtAttrDef<DicomAttributeIndex>,Throwable> failures = Maps.newHashMap();
+        final Map<ExtAttrDef<DicomAttributeIndex>, Throwable> failures = Maps.newHashMap();
 
         final AttrAdapter aa = new AttrAdapter(fs);
-        aa.add(new TestAttrDef.Abstract<String>("date-and-time", STUDY_DATE,STUDY_TIME) {
-            public String start() { return null; }
+        aa.add(new TestAttrDef.Abstract<String>("date-and-time", STUDY_DATE, STUDY_TIME) {
+            public String start() {
+                return null;
+            }
 
-            public String foldl(final String a, final Map<? extends DicomAttributeIndex,? extends String> m)
+            public String foldl(final String a, final Map<? extends DicomAttributeIndex, ? extends String> m)
                     throws NoUniqueValueException {
                 final String v = m.get(STUDY_DATE) + " at " + m.get(STUDY_TIME);
                 if (null == a || a.equals(v)) {
@@ -140,58 +121,34 @@ public class AttrAdapterTest {
             }
         });
         aa.add(new TestAttrDef.Empty("empty"));
-        List<ExtAttrValue> vals = aa.getValues(failures);
+        final List<ExtAttrValue> values = aa.getValues(failures);
         assertTrue(failures.isEmpty());
 
-        assertNotNull(vals);
-        assert vals != null;
-        assertEquals(2, vals.size());
-        ExtAttrValue val = vals.get(0);
-        assertEquals("date-and-time", val.getName());
-        assertEquals("20061214 at 091206.156000", val.getText());
-        val = vals.get(1);
-        assertEquals("empty", val.getName());
+        assertNotNull(values);
+        assertEquals(2, values.size());
+        final ExtAttrValue value = values.get(0);
+        assertEquals("date-and-time", value.getName());
+        assertEquals("20061214 at 091206.156000", value.getText());
+        assertEquals("empty", values.get(1).getName());
     }
 
 
     @Test
     public final void testGetMultipleValues() throws ExtAttrException {
-        final Map<ExtAttrDef<DicomAttributeIndex>,Throwable> failures = Maps.newHashMap();
-        final AttrAdapter aa = new AttrAdapter(fs);
-        aa.add(MultiValueAttrDef.wrap(new TestAttrDef.Text("series number", SERIES_NUMBER)));
-        aa.add(new TestAttrDef.Empty("empty"));
-        Map<DicomAttributeIndex,String> scanSpec = Maps.newHashMap();
+        final Map<ExtAttrDef<DicomAttributeIndex>, Throwable> failures = Maps.newHashMap();
+        final AttrAdapter adapter = new AttrAdapter(fs);
+        adapter.add(MultiValueAttrDef.wrap(new TestAttrDef.Text("series number", SERIES_NUMBER)));
+        adapter.add(new TestAttrDef.Empty("empty"));
+        Map<DicomAttributeIndex, String> scanSpec = Maps.newHashMap();
         scanSpec.put(STUDY_DATE, "20061214");
-        final List<ExtAttrValue> vals = aa.getValuesGiven(scanSpec, failures);
-        assertNotNull(vals);
-        assert vals != null;
+        final List<ExtAttrValue> values = adapter.getValuesGiven(scanSpec, failures);
+        assertNotNull(values);
 
-        assertEquals(4, vals.size());
-        assertEquals(3, Collections2.filter(vals, new Predicate<ExtAttrValue>() {
+        assertEquals(4, values.size());
+        assertEquals(3, Collections2.filter(values, new Predicate<ExtAttrValue>() {
             public boolean apply(final ExtAttrValue v) {
                 return "series number".equals(v.getName());
             }
         }).size());
     }
-
-    /*
-    @Test
-    public final void testGetMultipleValues() {
-        final Map<ExtAttrDef<DicomAttributeIndex,String>,Exception> failures = Maps.newHashMap();
-        final AttrAdapter aa = new AttrAdapter(fs);
-        aa.add(new TestAttrDef.Text("series number", SERIES_NUMBER));
-        aa.add(new TestAttrDef.Empty("empty"));
-        List<Set<ExtAttrValue>> vals = null;
-        try {
-            vals = aa.getMultipleValuesGiven(new HashMap<DicomAttributeIndex,String>(), failures);
-        } catch (ExtAttrException e) {
-            fail(e.getMessage());
-        }
-        assertNotNull(vals);
-        assert vals != null;
-        assertEquals(2, vals.size());
-        assertEquals(3, vals.get(0).size());
-        assertEquals(1, vals.get(1).size());
-    }
-     */
 }

@@ -1,6 +1,10 @@
-/**
- * $Id: DirectoryRecord.java,v 1.7 2008/01/30 16:42:18 karchie Exp $
- * Copyright (c) 2006-2008 Washington University
+/*
+ * DicomDB: org.nrg.dcm.DirectoryRecord
+ * XNAT http://www.xnat.org
+ * Copyright (c) 2016, Washington University School of Medicine
+ * All Rights Reserved
+ *
+ * Released under the Simplified BSD.
  */
 package org.nrg.dcm;
 
