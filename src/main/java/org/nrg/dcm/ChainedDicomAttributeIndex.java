@@ -19,14 +19,13 @@ import org.slf4j.LoggerFactory;
 import com.google.common.collect.Lists;
 
 /**
- * @author Kevin A. Archie <karchie@wustl.edu>
- *
+ * @author Kevin A. Archie &lt;karchie@wustl.edu&gt;
  */
 public class ChainedDicomAttributeIndex extends AbstractDicomAttributeIndex
-implements DicomAttributeIndex {
+        implements DicomAttributeIndex {
     private static final Integer[] NO_PATH = {};
-    private final Logger logger = LoggerFactory.getLogger(ChainedDicomAttributeIndex.class);
-    private final String id;
+    private final        Logger    logger  = LoggerFactory.getLogger(ChainedDicomAttributeIndex.class);
+    private final String          id;
     private final List<Integer[]> paths;
 
     public ChainedDicomAttributeIndex(final String id, final Iterable<Integer[]> paths) {
@@ -34,29 +33,28 @@ implements DicomAttributeIndex {
         this.paths = Lists.newArrayList(paths);
     }
 
-    public ChainedDicomAttributeIndex(final String id, final Integer[]...paths) {
+    public ChainedDicomAttributeIndex(final String id, final Integer[]... paths) {
         this(id, Arrays.asList(paths));
     }
 
     @Override
-    public String getAttributeName(final DicomObject _) { return id; }
-    
+    public String getAttributeName(final DicomObject dicomObject) {
+        return id;
+    }
+
     /* (non-Javadoc)
      * @see org.nrg.dcm.DicomAttributeIndex#getColumnName()
      */
-    public String getColumnName() { return id; }
+    public String getColumnName() {
+        return id;
+    }
 
-    
     public DicomElement getElement(final DicomObject o) {
         for (final Integer[] path : paths) {
             final DicomElement e = getElement(o, path);
             if (null != e) {
                 try {
-                logger.trace("Getting {} value from {}: {}",
-                        new Object[] { 
-                        id,
-                        pathToString(o, path),
-                        Arrays.toString(e.getStrings(o.getSpecificCharacterSet(), false))} );
+                    logger.trace("Getting {} value from {}: {}", id, pathToString(o, path), Arrays.toString(e.getStrings(o.getSpecificCharacterSet(), false)));
                 } catch (Throwable t) {
                     logger.warn("Unable to extract value", t);
                 }
@@ -65,7 +63,7 @@ implements DicomAttributeIndex {
         }
         return null;
     }
-    
+
     /* (non-Javadoc)
      * @see org.nrg.dcm.DicomAttributeIndex#getPath(org.dcm4che2.data.DicomObject)
      */

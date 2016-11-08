@@ -1,5 +1,5 @@
 /*
- * DicomDB: org.nrg.progress.ProgressUpdaterFactory
+ * DicomDB: ProgressUpdaterFactory
  * XNAT http://www.xnat.org
  * Copyright (c) 2016, Washington University School of Medicine
  * All Rights Reserved
@@ -7,16 +7,13 @@
  * Released under the Simplified BSD.
  */
 
-/**
- * Copyright 2010 Washington University
- */
 package org.nrg.progress;
 
 import java.util.Collection;
 
 
 /**
- * @author Kevin A. Archie <karchie@wustl.edu>
+ * @author Kevin A. Archie &lt;karchie@wustl.edu&gt;
  *
  */
 public final class ProgressUpdaterFactory {

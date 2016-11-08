@@ -11,8 +11,7 @@ package org.nrg.dcm;
 
 /**
  * Describes a group of external attributes and their conversions from DICOM fields
- * @author Kevin A. Archie <karchie@wustl.edu>
- *
+ * @author Kevin A. Archie &lt;karchie@wustl.edu&gt;
  */
 public final class MutableAttrDefs
 extends org.nrg.attr.MutableAttrDefs<DicomAttributeIndex> implements AttrDefs {

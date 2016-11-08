@@ -22,31 +22,25 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Opens URIs that are local file references.
- * @author Kevin A. Archie <karchie@wustl.edu>
+ * @author Kevin A. Archie &lt;karchie@wustl.edu&gt;
  *
  */
 public class FileURIOpener implements Opener<URI> {
     /**
      * Returns a relative (no scheme) URI for the provided (possibly absolute) File
-     * @param f
-     * @return
+     * @param file    The file for which a URI should be created.
+     * @return The URI for the submitted file.
      */
-    public static URI toURI(final File f) {
+    public static URI toURI(final File file) {
         try {
-            return new URI(f.getPath());
+            return new URI(file.getPath());
         } catch (URISyntaxException e) {
-            return f.toURI();
+            return file.toURI();
         }
     }
-    
-    private final Logger logger = LoggerFactory.getLogger(FileURIOpener.class);
 
-    private static FileURIOpener instance = new FileURIOpener();
-    
     public static FileURIOpener getInstance() { return instance; }
 
-    private FileURIOpener() {}
-    
     /*
      * (non-Javadoc)
      * @see org.nrg.util.IOUtils.Opener#open(java.lang.Object)
@@ -58,4 +52,9 @@ public class FileURIOpener implements Opener<URI> {
         final InputStream in = new FileInputStream(uri.getPath());
         return path.endsWith(".gz") ? new GZIPInputStream(in) : in;
     }
+
+    private FileURIOpener() {}
+
+    private static final Logger logger = LoggerFactory.getLogger(FileURIOpener.class);
+    private static FileURIOpener instance = new FileURIOpener();
 }

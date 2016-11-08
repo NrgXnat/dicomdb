@@ -14,13 +14,15 @@
     <parent>
         <groupId>org.nrg</groupId>
         <artifactId>parent</artifactId>
-        <version>1.7.0</version>
+        <version>1.7.1-SNAPSHOT</version>
+        <relativePath></relativePath>
     </parent>
 
     <artifactId>DicomDB</artifactId>
-    <version>5.0.1</version>
 
     <name>DicomDB</name>
+    <version>5.1.0-SNAPSHOT</version>
+
     <description>Backing database for managing DICOM metadata from multiple files</description>
     <url>http://nrg.wustl.edu</url>
 
@@ -28,18 +30,8 @@
         <system>JIRA</system>
         <url>http://issues.xnat.org</url>
     </issueManagement>
-    <scm>
-        <url>http://hg.xnat.org/dicomdb</url>
-    </scm>
-    <properties>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    </properties>
 
     <dependencies>
-        <dependency>
-            <groupId>junit</groupId>
-            <artifactId>junit</artifactId>
-        </dependency>
         <dependency>
             <groupId>org.nrg</groupId>
             <artifactId>ExtAttr</artifactId>
@@ -49,9 +41,8 @@
             <artifactId>DicomUtils</artifactId>
         </dependency>
         <dependency>
-            <groupId>hsqldb</groupId>
+            <groupId>org.hsqldb</groupId>
             <artifactId>hsqldb</artifactId>
-            <version>1.8.0.10</version>
         </dependency>
         <dependency>
             <groupId>dcm4che</groupId>
@@ -62,26 +53,30 @@
             <artifactId>dcm4che-net</artifactId>
         </dependency>
         <dependency>
-            <groupId>commons-lang</groupId>
-            <artifactId>commons-lang</artifactId>
+            <groupId>com.google.guava</groupId>
+            <artifactId>guava</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-lang3</artifactId>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.google.guava</groupId>
-            <artifactId>guava</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>org.apache.ant</groupId>
-            <artifactId>ant</artifactId>
+            <groupId>junit</groupId>
+            <artifactId>junit</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-log4j12</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.ant</groupId>
+            <artifactId>ant</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -130,26 +125,53 @@
 
     <repositories>
         <repository>
-            <id>central</id>
-            <url>http://search.maven.org/maven2</url>
-        </repository>
-        <repository>
-            <id>dcm4che</id>
-            <url>http://www.dcm4che.org/maven2/</url>
-        </repository>
-        <repository>
-            <id>org.nrg.maven.artifacts.release</id>
-            <url>http://nrgxnat.artifactoryonline.com/nrgxnat/libs-release</url>
+            <id>jcenter</id>
+            <name>JCenter</name>
+            <url>http://jcenter.bintray.com</url>
             <releases>
                 <enabled>true</enabled>
             </releases>
             <snapshots>
-                <enabled>false</enabled>
+                <enabled>true</enabled>
             </snapshots>
         </repository>
         <repository>
-            <id>org.nrg.maven.artifacts.snapshot</id>
-            <url>http://nrgxnat.artifactoryonline.com/nrgxnat/libs-snapshot</url>
+            <id>dcm4che</id>
+            <name>dcm4che</name>
+            <url>http://www.dcm4che.org/maven2</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+        </repository>
+        <repository>
+            <id>imagej</id>
+            <name>imagej</name>
+            <url>http://maven.imagej.net/content/groups/public</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+        </repository>
+        <repository>
+            <id>org.nrg.xnat.maven.libraries.release</id>
+            <name>XNAT Maven Release Libraries</name>
+            <url>https://nrgxnat.jfrog.io/nrgxnat/libs-release</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+        </repository>
+        <repository>
+            <id>org.nrg.xnat.maven.libraries.snapshot</id>
+            <name>XNAT Maven Snapshot Libraries</name>
+            <url>https://nrgxnat.jfrog.io/nrgxnat/libs-snapshot</url>
             <releases>
                 <enabled>false</enabled>
             </releases>

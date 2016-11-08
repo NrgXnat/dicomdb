@@ -12,7 +12,7 @@ package org.nrg.progress;
  * Interface for progress notification (e.g., for progress bars)
  * This is partially compatible with the Swing ProgressMonitor,
  * though it leaves out a few methods.
- * @author Kevin A. Archie <karchie@wustl.edu>
+ * @author Kevin A. Archie &lt;karchie@wustl.edu&gt;
  */
 public interface ProgressMonitorI {
     void setMinimum(int min);

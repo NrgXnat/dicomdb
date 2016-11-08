@@ -1,5 +1,5 @@
 /*
- * DicomDB: org.nrg.util.ByteArrayTest
+ * DicomDB: ByteArrayTest
  * XNAT http://www.xnat.org
  * Copyright (c) 2016, Washington University School of Medicine
  * All Rights Reserved
@@ -7,9 +7,6 @@
  * Released under the Simplified BSD.
  */
 
-/**
- * Copyright 2011 Washington University
- */
 package org.nrg.util;
 
 import static org.junit.Assert.*;
@@ -20,7 +17,7 @@ import java.util.Iterator;
 import org.junit.Test;
 
 /**
- * @author Kevin A. Archie <karchie@wustl.edu>
+ * @author Kevin A. Archie &lt;karchie@wustl.edu&gt;
  *
  */
 public class ByteArrayTest {

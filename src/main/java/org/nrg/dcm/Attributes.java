@@ -1,5 +1,5 @@
 /*
- * DicomDB: org.nrg.dcm.Attributes
+ * DicomDB: Attributes
  * XNAT http://www.xnat.org
  * Copyright (c) 2016, Washington University School of Medicine
  * All Rights Reserved
@@ -7,15 +7,12 @@
  * Released under the Simplified BSD.
  */
 
-/**
- * Copyright 2011 Washington University
- */
 package org.nrg.dcm;
 
 import org.dcm4che2.data.Tag;
 
 /**
- * @author Kevin A. Archie <karchie@wustl.edu>
+ * @author Kevin A. Archie &lt;karchie@wustl.edu&gt;
  *
  */
 public final class Attributes {

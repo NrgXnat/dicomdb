@@ -1,5 +1,5 @@
 /*
- * DicomDB: org.nrg.dcm.MergedDicomElement
+ * DicomDB: MergedDicomElement
  * XNAT http://www.xnat.org
  * Copyright (c) 2016, Washington University School of Medicine
  * All Rights Reserved
@@ -7,9 +7,6 @@
  * Released under the Simplified BSD.
  */
 
-/**
- * Copyright 2011 Washington University
- */
 package org.nrg.dcm;
 
 import java.util.Arrays;
@@ -41,7 +38,7 @@ import com.google.common.collect.Sets;
  * sensibly merged, so multiple values for such cases are mapped into null
  * content.
  * 
- * @author Kevin A. Archie <karchie@wustl.edu>
+ * @author Kevin A. Archie &lt;karchie@wustl.edu&gt;
  * 
  */
 public final class MergedDicomElement implements DicomElement {

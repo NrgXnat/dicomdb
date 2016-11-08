@@ -25,12 +25,12 @@ import com.google.common.collect.Sets;
 
 /**
  * Manages reading DICOM files and retrieving attribute values.
- * @author Kevin A. Archie <karchie@wustl.edu>
  *
+ * @author Kevin A. Archie &lt;karchie@wustl.edu&gt;
  */
 public final class DataSetAttrs implements Iterable<DicomAttributeIndex> {
     private static final Comparator<DicomAttributeIndex> comparator = new DicomAttributeIndex.Comparator();
-    private final DicomObject o;
+    private final DicomObject                    o;
     private final SortedSet<DicomAttributeIndex> tagSet;
 
     DataSetAttrs(final DicomObject o, final Collection<DicomAttributeIndex> indices) {
@@ -40,8 +40,8 @@ public final class DataSetAttrs implements Iterable<DicomAttributeIndex> {
     }
 
     public static <T> DataSetAttrs create(final T resource,
-            final Collection<DicomAttributeIndex> tags,
-            Opener<T> opener) throws IOException {
+                                          final Collection<DicomAttributeIndex> tags,
+                                          Opener<T> opener) throws IOException {
         return new DataSetAttrs(DicomUtils.read(opener.open(resource), Tag.PixelData - 1), tags);
     }
 
@@ -50,24 +50,25 @@ public final class DataSetAttrs implements Iterable<DicomAttributeIndex> {
      * @see java.lang.Object#toString()
      */
     public String toString() {
-        final StringBuilder sb = new StringBuilder(super.toString());
-        sb.append(Iterables.transform(tagSet,
-                new Function<DicomAttributeIndex,String>() {
-            public String apply(final DicomAttributeIndex i) {
-                return i.getAttributeName(o);
-            }
-        }));
-        return sb.toString();
+        return super.toString() + Iterables.transform(tagSet,
+                                                      new Function<DicomAttributeIndex, String>() {
+                                                          public String apply(final DicomAttributeIndex i) {
+                                                              return i.getAttributeName(o);
+                                                          }
+                                                      });
     }
 
     /**
      * Retrieves the value of the indicated attribute from this data set. Performs
-     * conversions for a few selected types: VR TM -> xs:time, VR DA -> xs:date
-     * @param tag attribute for which value is requested
-     * @return attribute value
-     * @throws ConversionFailureException
+     * conversions for a few selected types: VR TM to xs:time, VR DA to xs:date
+     *
+     * @param index The index of the attribute for which value is requested
+     *
+     * @return The value of the specified attribute.
+     *
+     * @throws ConversionFailureException If the value of the attribute can't be converted.
      */
-    public String get(final DicomAttributeIndex index) throws ConversionFailureException {	
+    public String get(final DicomAttributeIndex index) throws ConversionFailureException {
         return index.getString(o);
     }
 

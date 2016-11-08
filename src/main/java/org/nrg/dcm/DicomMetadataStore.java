@@ -25,7 +25,7 @@ import com.google.common.base.Function;
 import com.google.common.collect.SetMultimap;
 
 /**
- * @author Kevin A. Archie <karchie@wustl.edu>
+ * @author Kevin A. Archie &lt;karchie@wustl.edu&gt;
  *
  */
 public interface DicomMetadataStore extends Closeable {
