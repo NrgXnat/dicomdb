@@ -511,7 +511,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore, Closea
         sb.append(") VALUES(");
         sb.append("'").append(resource.toString()).append("'");
         for (final Map.Entry<String, String> me : assignments.entrySet()) {
-            sb.append(", '").append(me.getValue()).append("'");
+            sb.append(", '").append(me.getValue().replaceAll("'", "''")).append("'");
         }
         sb.append(");");
         return sb.toString();
@@ -542,7 +542,7 @@ public final class EnumeratedMetadataStore implements DicomMetadataStore, Closea
             final StringBuilder sb = new StringBuilder("UPDATE ");
             sb.append(tableName).append(" SET ");
             Joiner.on(", ").appendTo(sb, assignments);
-            sb.append(" WHERE path='").append(resource.toString()).append("';");
+            sb.append(" WHERE path='").append(resource.toString().replaceAll("'", "''")).append("';");
             return sb.toString();
         } else {
             return null;
