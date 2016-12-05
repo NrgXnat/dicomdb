@@ -14,14 +14,14 @@
     <parent>
         <groupId>org.nrg</groupId>
         <artifactId>parent</artifactId>
-        <version>1.7.1-SNAPSHOT</version>
-        <relativePath></relativePath>
+        <version>1.7.1</version>
+        <relativePath/>
     </parent>
 
     <artifactId>DicomDB</artifactId>
 
     <name>DicomDB</name>
-    <version>5.1.0-SNAPSHOT</version>
+    <version>5.1.0</version>
 
     <description>Backing database for managing DICOM metadata from multiple files</description>
     <url>http://nrg.wustl.edu</url>
@@ -38,7 +38,7 @@
         </dependency>
         <dependency>
             <groupId>org.nrg</groupId>
-            <artifactId>DicomUtils</artifactId>
+            <artifactId>dicomtools</artifactId>
         </dependency>
         <dependency>
             <groupId>org.hsqldb</groupId>
