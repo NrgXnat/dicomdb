@@ -19,6 +19,7 @@ import org.dcm4che2.net.TransferCapability;
 import org.dcm4che2.util.StringUtils;
 import org.hsqldb.jdbc.JDBCDataSource;
 import org.nrg.attr.ConversionFailureException;
+import org.nrg.dicomtools.utilities.DicomUtils;
 import org.nrg.progress.NullProgressUpdater;
 import org.nrg.progress.ProgressMonitorI;
 import org.nrg.progress.ProgressUpdater;
