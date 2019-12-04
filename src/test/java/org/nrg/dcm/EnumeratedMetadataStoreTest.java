@@ -24,6 +24,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.nrg.attr.ConversionFailureException;
+import org.nrg.dicomtools.utilities.DicomUtils;
 import org.nrg.util.FileURIOpener;
 
 import java.io.File;
