@@ -13,12 +13,12 @@
     <parent>
         <groupId>org.nrg</groupId>
         <artifactId>parent</artifactId>
-        <version>1.9.3-RC-SNAPSHOT</version>
+        <version>1.9.3</version>
         <relativePath/>
     </parent>
 
     <artifactId>DicomDB</artifactId>
-    <version>1.9.3-RC-SNAPSHOT</version>
+    <version>1.9.3</version>
 
     <name>DicomDB</name>
 
